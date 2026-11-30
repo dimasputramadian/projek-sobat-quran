@@ -1,18 +1,6 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
-import {
-  BookOpen,
-  Clock,
-  GraduationCap,
-  Home,
-  LogIn,
-  Moon,
-  Settings,
-} from "lucide-react";
-import { AvatarSvg } from "@/components/brand/Avatars";
-import { useTheme } from "@/components/theme/ThemeProvider";
 import { profileUpdateSchema } from "@/lib/validators/schemas";
 import { createClient } from "@/lib/supabase/client";
 
@@ -37,9 +25,6 @@ type Props = {
 };
 
 export default function SettingsForm({ user, profile, onProfileUpdate }: Props) {
-  // Derive username from profile or email
-  const derivedUsername = profile?.username ?? user?.username ?? (user?.email ? user.email.split("@")[0] : "");
-
   const [form, setForm] = useState<{
     full_name: string;
     username: string | null;
@@ -55,17 +40,18 @@ export default function SettingsForm({ user, profile, onProfileUpdate }: Props) 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const { theme, toggleTheme } = useTheme();
-  const supabase = createClient();
-
-  // Update form state when props change
+  // Update form state when props change, outside the effect body to avoid a
+  // synchronous cascading render during hydration.
   useEffect(() => {
-    setForm({
-      full_name: profile?.full_name ?? user?.fullName ?? "",
-      username: profile?.username ?? user?.username ?? null,
-      _username_string: profile?.username ?? user?.username ?? "",
-      avatar_id: profile?.avatar_id ?? user?.avatarId ?? "avatar-1",
-    });
+    const timer = window.setTimeout(() => {
+      setForm({
+        full_name: profile?.full_name ?? user?.fullName ?? "",
+        username: profile?.username ?? user?.username ?? null,
+        _username_string: profile?.username ?? user?.username ?? "",
+        avatar_id: profile?.avatar_id ?? user?.avatarId ?? "avatar-1",
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [profile, user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -127,7 +113,7 @@ export default function SettingsForm({ user, profile, onProfileUpdate }: Props) 
         });
         onProfileUpdate();
       }
-    } catch (err) {
+    } catch {
       setError("Terjadi kesalahan saat menyimpan profil");
     } finally {
       setSaving(false);

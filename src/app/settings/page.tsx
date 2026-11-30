@@ -1,16 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  BookOpen,
-  Clock,
-  GraduationCap,
-  Home,
-  LogIn,
-  Moon,
-  Settings,
-  Sun,
-} from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useState, useEffect } from "react";
 import { AppShell, type ShellUser } from "@/components/layout/AppShell";
 import { AvatarSvg } from "@/components/brand/Avatars";
@@ -18,7 +9,6 @@ import { useTheme } from "@/components/theme/ThemeProvider";
 import { getCurrentUserContext, type CurrentUserContext } from "@/lib/supabase/queries";
 import { profileUpdateSchema } from "@/lib/validators/schemas";
 import { createClient } from "@/lib/supabase/client";
-import SettingsForm from "@/components/settings/SettingsForm";
 
 type ProfileFormState = {
   full_name: string;
@@ -44,7 +34,17 @@ export default function SettingsPage() {
 
   // Fetch user context when component mounts
   useEffect(() => {
-    getCurrentUserContext().then(setCtx);
+    let active = true;
+    getCurrentUserContext().then((next) => {
+      if (!active) return;
+      // Async boundary avoids a synchronous setState inside the effect body.
+      window.setTimeout(() => {
+        if (active) setCtx(next);
+      }, 0);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Read ctx directly - no ref needed
@@ -77,14 +77,16 @@ export default function SettingsPage() {
 
   // Sync form from context profile when it changes
   useEffect(() => {
-    if (profile) {
+    if (!profile) return;
+    const timer = window.setTimeout(() => {
       setForm({
         full_name: profile.full_name || "",
         username: profile.username || null,
         avatar_id: profile.avatar_id || "avatar-1",
         _username_string: profile.username || "",
       });
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [profile]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -143,7 +145,7 @@ export default function SettingsPage() {
           _username_string: parsed.data.username || "",
         });
       }
-    } catch (err) {
+    } catch {
       setError("Terjadi kesalahan saat menyimpan profil");
     } finally {
       setSaving(false);

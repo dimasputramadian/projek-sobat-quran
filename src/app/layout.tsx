@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Amiri, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
-import { PwaRegister } from "@/components/pwa/PwaRegister";
 import { RenunganSejenakModal } from "@/components/reflection/RenunganSejenakModal";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -11,10 +10,12 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+// Arabic glyphs are the only ones rendered with Amiri (landing hero + Quran
+// reader), so load just that subset/weight instead of all variants on every page.
 const amiri = Amiri({
   variable: "--font-amiri",
-  subsets: ["arabic", "latin"],
-  weight: ["400", "700"],
+  subsets: ["arabic"],
+  weight: ["400"],
   display: "swap",
 });
 
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
   },
   description:
     "Web app edukasi Al-Qur'an, murattal, tafsir, dan pengingat waktu salat untuk remaja Indonesia.",
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -63,7 +64,6 @@ export default function RootLayout({
     >
       <body className="min-h-full font-sans bg-background text-foreground">
         <ThemeProvider>
-          <PwaRegister />
           <RenunganSejenakModal />
           {children}
         </ThemeProvider>

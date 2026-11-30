@@ -155,6 +155,9 @@ export async function getPrayerKabkota(provinsi: string): Promise<string[]> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ provinsi }),
+      // POST is not cached by default in Next.js; force-cache opts it into
+      // the Data Cache (keyed by URL + body) so repeated loads skip upstream.
+      cache: "force-cache",
       next: { revalidate: 86400 },
     },
     z.array(z.string())
@@ -173,6 +176,7 @@ export async function getPrayerSchedule(params: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(params),
+      cache: "force-cache",
       next: { revalidate: 3600 },
     },
     prayerScheduleDataSchema

@@ -111,7 +111,10 @@ function useNow() {
     if (typeof window === "undefined") return;
     const tick = () => setNow(Date.now());
     const firstTick = window.setTimeout(tick, 0);
-    const timer = window.setInterval(tick, 1000);
+    // Skip ticks while the tab is hidden; visibilitychange wakes it up again.
+    const timer = window.setInterval(() => {
+      if (!document.hidden) tick();
+    }, 1000);
     window.addEventListener("focus", tick);
     document.addEventListener("visibilitychange", tick);
     return () => {
@@ -135,6 +138,32 @@ function scheduleErrorMessage(err: unknown, fallback: string): string {
   return err.message;
 }
 
+function toCalendarDays(
+  data: PrayerScheduleData,
+  month: string
+): CalendarDay[] {
+  const days: CalendarDay[] = [];
+  for (const day of data.jadwal ?? []) {
+    const rawDate = day.tanggal_lengkap;
+    // Older responses may have only the day number: use the requested month,
+    // never a different day's schedule as a fallback.
+    const date =
+      typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+        ? rawDate
+        : month + "-" + String(day.tanggal).padStart(2, "0");
+    if (!date.startsWith(month + "-")) continue;
+    const dateMs = Date.parse(date + "T00:00:00Z");
+    if (
+      !Number.isFinite(dateMs) ||
+      new Date(dateMs).toISOString().slice(0, 10) !== date
+    ) {
+      continue;
+    }
+    days.push({ date, day });
+  }
+  return days;
+}
+
 async function loadMonth(
   provinsi: string,
   kabkota: string,
@@ -155,20 +184,10 @@ async function loadMonth(
   if (!res.ok || !Array.isArray(json.data?.jadwal) || !json.data.jadwal.length) {
     throw new Error(json.error || "Gagal memuat jadwal salat");
   }
-  const days: CalendarDay[] = [];
-  for (const day of json.data.jadwal) {
-    const rawDate = day.tanggal_lengkap;
-    // Older responses may have only the day number: use the requested month,
-    // never a different day's schedule as a fallback.
-    const date = typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
-      ? rawDate
-      : month + "-" + String(day.tanggal).padStart(2, "0");
-    if (!date.startsWith(month + "-")) continue;
-    const dateMs = Date.parse(date + "T00:00:00Z");
-    if (!Number.isFinite(dateMs) || new Date(dateMs).toISOString().slice(0, 10) !== date) continue;
-    days.push({ date, day });
+  const days = toCalendarDays(json.data, month);
+  if (!days.length) {
+    throw new Error("Data jadwal untuk bulan ini belum tersedia.");
   }
-  if (!days.length) throw new Error("Data jadwal untuk bulan ini belum tersedia.");
   return days;
 }
 
@@ -176,10 +195,16 @@ export function PrayerReminderWidget({
   initialPref,
   prefOverride,
   isAuthenticated,
+  initialSchedule,
+  scheduleReady,
 }: {
   initialPref?: Partial<PrayerPrefState>;
   prefOverride?: Partial<PrayerPrefState>;
   isAuthenticated: boolean;
+  /** Schedule already fetched by the parent (e.g. /prayer), reused to avoid a duplicate request. */
+  initialSchedule?: PrayerScheduleData | null;
+  /** When the parent owns the fetch, wait for it before falling back to our own. */
+  scheduleReady?: boolean;
 }) {
   // All Hooks are unconditional and placed before every return.
   const now = useNow();
@@ -227,28 +252,59 @@ export function PrayerReminderWidget({
   const followingMonth = tomorrowMonth !== month ? tomorrowMonth : "";
   const ready = now !== null && (isAuthenticated || guestPref !== undefined);
   const requestKey = JSON.stringify([provinsi, kabkota, month, followingMonth, retry]);
+  const ownsScheduleFetch = initialSchedule !== undefined;
+  const inheritedKey = initialSchedule
+    ? `${initialSchedule.tahun}-${String(initialSchedule.bulan).padStart(2, "0")}`
+    : "";
 
   useEffect(() => {
     if (!ready || !month) return;
+    // /prayer already fetches this month; reuse it instead of sending a second
+    // identical POST to the same endpoint.
+    if (ownsScheduleFetch && !scheduleReady) return;
     const controller = new AbortController();
+
+    const inheritedDays =
+      initialSchedule &&
+      (inheritedKey === month || inheritedKey === followingMonth)
+        ? toCalendarDays(initialSchedule, inheritedKey)
+        : null;
 
     async function fetchSchedule() {
       try {
-        const days = await loadMonth(provinsi, kabkota, month, controller.signal);
+        let days = inheritedKey === month ? inheritedDays : null;
+        if (!days?.length) {
+          days = await loadMonth(provinsi, kabkota, month, controller.signal);
+        }
+        let followingDays =
+          inheritedKey === followingMonth && inheritedDays?.length
+            ? inheritedDays
+            : null;
         let nextMonthError: string | undefined;
-        if (followingMonth) {
+        if (followingMonth && !followingDays) {
           try {
-            days.push(...await loadMonth(provinsi, kabkota, followingMonth, controller.signal));
+            followingDays = await loadMonth(
+              provinsi,
+              kabkota,
+              followingMonth,
+              controller.signal
+            );
           } catch (err) {
             if (controller.signal.aborted) return;
             nextMonthError = scheduleErrorMessage(
               err,
               "Jadwal bulan berikutnya belum tersedia."
             );
+            followingDays = [];
           }
         }
         if (!controller.signal.aborted) {
-          setResult({ key: requestKey, days, error: null, nextMonthError });
+          setResult({
+            key: requestKey,
+            days: [...days, ...(followingDays ?? [])],
+            error: null,
+            nextMonthError,
+          });
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -263,7 +319,18 @@ export function PrayerReminderWidget({
 
     void fetchSchedule();
     return () => controller.abort();
-  }, [ready, provinsi, kabkota, month, followingMonth, requestKey]);
+  }, [
+    ready,
+    provinsi,
+    kabkota,
+    month,
+    followingMonth,
+    requestKey,
+    ownsScheduleFetch,
+    scheduleReady,
+    initialSchedule,
+    inheritedKey,
+  ]);
 
   // No Hooks below this line. Derive name, time and countdown together from
   // the same current timestamp on every tick, so they never become stale.

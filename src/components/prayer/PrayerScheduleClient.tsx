@@ -474,6 +474,8 @@ export function PrayerScheduleClient({
         <PrayerReminderWidget
           isAuthenticated={isAuthenticated}
           prefOverride={resolvedPref}
+          initialSchedule={schedule}
+          scheduleReady={!scheduleLoading}
         />
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-10 text-sm text-muted-foreground">

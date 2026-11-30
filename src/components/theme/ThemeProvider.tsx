@@ -25,23 +25,29 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Only execute on client side - this check is critical
     if (typeof window === "undefined") return;
 
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
-      const prefersDark =
-        window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const initial: Theme =
-        saved === "dark" || saved === "light"
-          ? saved
-          : prefersDark
-            ? "dark"
-            : "light";
+    // Defer the state update outside the effect body (same pattern used by the
+    // PWA card) so hydration isn't interrupted by a synchronous re-render.
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
+        const prefersDark =
+          window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const initial: Theme =
+          saved === "dark" || saved === "light"
+            ? saved
+            : prefersDark
+              ? "dark"
+              : "light";
 
-      setThemeState(initial);
-      document.documentElement.classList.toggle("dark", initial === "dark");
-    } catch {
-      // Fallback if localStorage unavailable
-      setThemeState("light");
-    }
+        setThemeState(initial);
+        document.documentElement.classList.toggle("dark", initial === "dark");
+      } catch {
+        // Fallback if localStorage unavailable
+        setThemeState("light");
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   const setTheme = (next: Theme) => {

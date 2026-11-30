@@ -8,40 +8,8 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-export function PwaRegister() {
-  // Only register service worker in production environment
-  // Skip in development (e.g., Next.js Turbopack/dev mode) to avoid 404 /sw.js
-  const isProduction =
-    typeof process !== "undefined" &&
-    process.env.NEXT_PUBLIC_NODE_ENV === "production";
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    // Skip service worker registration in development environment
-    if (!isProduction) {
-      console.log("Service worker registration skipped: development environment");
-      return;
-    }
-
-    // Check if service worker is supported
-    if (!("serviceWorker" in navigator)) {
-      console.log("Service worker not supported in this browser");
-      return;
-    }
-
-    navigator.serviceWorker
-      .register("/sw.js", { scope: "/" })
-      .then((registration) => {
-        console.log("Service worker registered:", registration.scope);
-      })
-      .catch((err) => {
-        console.warn("Service worker registration skipped:", err);
-      });
-  }, [isProduction]);
-
-  return null;
-}
+// Tidak ada /sw.js di project ini, jadi pendaftaran service worker sengaja
+// tidak dilakukan. Kartu instal PWA tetap bekerja lewat beforeinstallprompt.
 
 export function InstallPwaCard() {
   const [deferredPrompt, setDeferredPrompt] =
@@ -132,6 +100,13 @@ export function InstallPwaCard() {
           </button>
         )}
       </div>
+
+      {showIosGuide && (
+        <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">
+          Di iPhone/iPad, ketuk tombol Bagikan lalu pilih &ldquo;Tambahkan ke
+          Layar Utama&rdquo;.
+        </p>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
-"use client";
-
+import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,48 +12,49 @@ import {
 import { SobatQuranLogo } from "@/components/brand/Logo";
 import { AvatarSvg } from "@/components/brand/Avatars";
 import { InstallPwaCard } from "@/components/pwa/PwaRegister";
+import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserContext } from "@/lib/supabase/queries";
-import { useState, useEffect } from "react";
 
-type UserContext = {
-  user: {
-    id: string;
-    email: string | null;
-  } | null;
-  profile: {
-    avatar_id: string;
-    full_name: string;
-    username: string | null;
-    role: "member" | "admin";
-  } | null;
-  readingProgress: {
-    surah_number: number;
-    surah_name: string;
-    ayah_number: number;
-  } | null;
-  prayerPreference: {
-    provinsi: string;
-    kabkota: string;
-    reminder_minutes: number;
-  } | null;
-  bookmarks: {
-    id: string;
-    surah_number: number;
-    surah_name: string;
-    ayah_number: number;
-    ayah_text: string | null;
-    created_at: string;
-  }[];
-  supabaseConfigured: boolean;
-};
+function GuestNavLinks() {
+  return (
+    <>
+      <Link
+        href="/login"
+        className="rounded-xl border border-border px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-muted transition"
+      >
+        Masuk
+      </Link>
+      <Link
+        href="/register"
+        className="rounded-xl bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 transition"
+      >
+        Daftar
+      </Link>
+    </>
+  );
+}
+
+// Only this small island needs request-time auth. Keeping it inside Suspense
+// lets the rest of the landing page stay in the static shell (PPR).
+async function LandingAuthNav() {
+  await connection();
+  const supabase = await createClient();
+  const ctx = await getCurrentUserContext(supabase);
+
+  if (!ctx.user) return <GuestNavLinks />;
+
+  return (
+    <Link
+      href="/dashboard"
+      className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 transition"
+    >
+      <AvatarSvg avatarId={ctx.profile?.avatar_id} className="h-5 w-5" />
+      <span>Dashboard</span>
+    </Link>
+  );
+}
 
 export default function LandingPage() {
-  const [ctx, setCtx] = useState<UserContext | null>(null);
-
-  useEffect(() => {
-    getCurrentUserContext().then(setCtx);
-  }, []);
-
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Navbar */}
@@ -79,33 +80,9 @@ export default function LandingPage() {
             >
               Jadwal Salat
             </Link>
-            {ctx?.user ? (
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 transition"
-              >
-                <AvatarSvg
-                  avatarId={ctx.profile?.avatar_id}
-                  className="h-5 w-5"
-                />
-                <span>Dashboard</span>
-              </Link>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="rounded-xl border border-border px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-muted transition"
-                >
-                  Masuk
-                </Link>
-                <Link
-                  href="/register"
-                  className="rounded-xl bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 transition"
-                >
-                  Daftar
-                </Link>
-              </>
-            )}
+            <Suspense fallback={<GuestNavLinks />}>
+              <LandingAuthNav />
+            </Suspense>
           </nav>
         </div>
       </header>
