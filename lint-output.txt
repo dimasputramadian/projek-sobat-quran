@@ -1,0 +1,556 @@
+
+> sobat-quran@0.1.0 lint
+> eslint
+
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx
+    5:3   warning  'BookOpen' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         @typescript-eslint/no-unused-vars
+    6:3   warning  'Clock' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            @typescript-eslint/no-unused-vars
+    7:3   warning  'GraduationCap' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    @typescript-eslint/no-unused-vars
+    8:3   warning  'Home' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             @typescript-eslint/no-unused-vars
+    9:3   warning  'LogIn' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            @typescript-eslint/no-unused-vars
+   11:3   warning  'Settings' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         @typescript-eslint/no-unused-vars
+   21:8   warning  'SettingsForm' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+   47:3   error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:47:3
+  45 |   // Use ref to store the latest context without triggering re-renders
+  46 |   const ctxRef = useRef(ctx);
+> 47 |   ctxRef.current = ctx;
+     |   ^^^^^^^^^^^^^^ Cannot update ref during render
+  48 |
+  49 |   // Fetch user context and store in ref
+  50 |   useEffect(() => {                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/refs
+   62:39  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:62:39
+  60 |   const { user, profile } = effectiveCtx;
+  61 |
+> 62 |   const shellUser: ShellUser | null = user
+     |                                       ^^^^ Cannot access ref value during render
+  63 |     ? {
+  64 |         id: user.id,
+  65 |         email: user.email,                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/refs
+   64:13  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:64:13
+  62 |   const shellUser: ShellUser | null = user
+  63 |     ? {
+> 64 |         id: user.id,
+     |             ^^^^^^^ Cannot access ref value during render
+  65 |         email: user.email,
+  66 |         fullName: profile?.full_name || "Sobat Quran",
+  67 |         avatarId: profile?.avatar_id || "avatar-1",                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    react-hooks/refs
+   65:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:65:16
+  63 |     ? {
+  64 |         id: user.id,
+> 65 |         email: user.email,
+     |                ^^^^^^^^^^ Cannot access ref value during render
+  66 |         fullName: profile?.full_name || "Sobat Quran",
+  67 |         avatarId: profile?.avatar_id || "avatar-1",
+  68 |       }                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 react-hooks/refs
+   66:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:66:19
+  64 |         id: user.id,
+  65 |         email: user.email,
+> 66 |         fullName: profile?.full_name || "Sobat Quran",
+     |                   ^^^^^^^ Cannot access ref value during render
+  67 |         avatarId: profile?.avatar_id || "avatar-1",
+  68 |       }
+  69 |     : null;                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             react-hooks/refs
+   66:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:66:19
+  64 |         id: user.id,
+  65 |         email: user.email,
+> 66 |         fullName: profile?.full_name || "Sobat Quran",
+     |                   ^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  67 |         avatarId: profile?.avatar_id || "avatar-1",
+  68 |       }
+  69 |     : null;                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/refs
+   66:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:66:19
+  64 |         id: user.id,
+  65 |         email: user.email,
+> 66 |         fullName: profile?.full_name || "Sobat Quran",
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  67 |         avatarId: profile?.avatar_id || "avatar-1",
+  68 |       }
+  69 |     : null;                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 react-hooks/refs
+   67:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:67:19
+  65 |         email: user.email,
+  66 |         fullName: profile?.full_name || "Sobat Quran",
+> 67 |         avatarId: profile?.avatar_id || "avatar-1",
+     |                   ^^^^^^^ Cannot access ref value during render
+  68 |       }
+  69 |     : null;
+  70 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/refs
+   67:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:67:19
+  65 |         email: user.email,
+  66 |         fullName: profile?.full_name || "Sobat Quran",
+> 67 |         avatarId: profile?.avatar_id || "avatar-1",
+     |                   ^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  68 |       }
+  69 |     : null;
+  70 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       react-hooks/refs
+   67:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:67:19
+  65 |         email: user.email,
+  66 |         fullName: profile?.full_name || "Sobat Quran",
+> 67 |         avatarId: profile?.avatar_id || "avatar-1",
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  68 |       }
+  69 |     : null;
+  70 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         react-hooks/refs
+   72:54  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:72:54
+  70 |
+  71 |   // Initialize form from context or defaults
+> 72 |   const [form, setForm] = useState<ProfileFormState>({
+     |                                                      ^
+> 73 |     full_name: profile?.full_name || "",
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 74 |     username: profile?.username || null,
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 75 |     avatar_id: profile?.avatar_id || "avatar-1",
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 76 |     _username_string: profile?.username || "",
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 77 |   });
+     | ^^^^ Passing a ref to a function may read its value during render
+  78 |
+  79 |   const [error, setError] = useState<string | null>(null);
+  80 |   const [success, setSuccess] = useState<string | null>(null);  react-hooks/refs
+   73:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:73:16
+  71 |   // Initialize form from context or defaults
+  72 |   const [form, setForm] = useState<ProfileFormState>({
+> 73 |     full_name: profile?.full_name || "",
+     |                ^^^^^^^ Cannot access ref value during render
+  74 |     username: profile?.username || null,
+  75 |     avatar_id: profile?.avatar_id || "avatar-1",
+  76 |     _username_string: profile?.username || "",                                                                                                                                                                                                                                                                                                                                                                                                                                        react-hooks/refs
+   73:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:73:16
+  71 |   // Initialize form from context or defaults
+  72 |   const [form, setForm] = useState<ProfileFormState>({
+> 73 |     full_name: profile?.full_name || "",
+     |                ^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  74 |     username: profile?.username || null,
+  75 |     avatar_id: profile?.avatar_id || "avatar-1",
+  76 |     _username_string: profile?.username || "",                                                                                                                                                                                                                                                                                                                                                                                                                             react-hooks/refs
+   73:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:73:16
+  71 |   // Initialize form from context or defaults
+  72 |   const [form, setForm] = useState<ProfileFormState>({
+> 73 |     full_name: profile?.full_name || "",
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  74 |     username: profile?.username || null,
+  75 |     avatar_id: profile?.avatar_id || "avatar-1",
+  76 |     _username_string: profile?.username || "",                                                                                                                                                                                                                                                                                                                                                                                                                       react-hooks/refs
+   74:15  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:74:15
+  72 |   const [form, setForm] = useState<ProfileFormState>({
+  73 |     full_name: profile?.full_name || "",
+> 74 |     username: profile?.username || null,
+     |               ^^^^^^^ Cannot access ref value during render
+  75 |     avatar_id: profile?.avatar_id || "avatar-1",
+  76 |     _username_string: profile?.username || "",
+  77 |   });                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 react-hooks/refs
+   74:15  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:74:15
+  72 |   const [form, setForm] = useState<ProfileFormState>({
+  73 |     full_name: profile?.full_name || "",
+> 74 |     username: profile?.username || null,
+     |               ^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  75 |     avatar_id: profile?.avatar_id || "avatar-1",
+  76 |     _username_string: profile?.username || "",
+  77 |   });                                                                                                                                                                                                                                                                                                                                                                                                                                                                       react-hooks/refs
+   74:15  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:74:15
+  72 |   const [form, setForm] = useState<ProfileFormState>({
+  73 |     full_name: profile?.full_name || "",
+> 74 |     username: profile?.username || null,
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  75 |     avatar_id: profile?.avatar_id || "avatar-1",
+  76 |     _username_string: profile?.username || "",
+  77 |   });                                                                                                                                                                                                                                                                                                                                                                                                                                                               react-hooks/refs
+   75:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:75:16
+  73 |     full_name: profile?.full_name || "",
+  74 |     username: profile?.username || null,
+> 75 |     avatar_id: profile?.avatar_id || "avatar-1",
+     |                ^^^^^^^ Cannot access ref value during render
+  76 |     _username_string: profile?.username || "",
+  77 |   });
+  78 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       react-hooks/refs
+   75:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:75:16
+  73 |     full_name: profile?.full_name || "",
+  74 |     username: profile?.username || null,
+> 75 |     avatar_id: profile?.avatar_id || "avatar-1",
+     |                ^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  76 |     _username_string: profile?.username || "",
+  77 |   });
+  78 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+   75:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:75:16
+  73 |     full_name: profile?.full_name || "",
+  74 |     username: profile?.username || null,
+> 75 |     avatar_id: profile?.avatar_id || "avatar-1",
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  76 |     _username_string: profile?.username || "",
+  77 |   });
+  78 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/refs
+   76:23  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:76:23
+  74 |     username: profile?.username || null,
+  75 |     avatar_id: profile?.avatar_id || "avatar-1",
+> 76 |     _username_string: profile?.username || "",
+     |                       ^^^^^^^ Cannot access ref value during render
+  77 |   });
+  78 |
+  79 |   const [error, setError] = useState<string | null>(null);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/refs
+   76:23  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:76:23
+  74 |     username: profile?.username || null,
+  75 |     avatar_id: profile?.avatar_id || "avatar-1",
+> 76 |     _username_string: profile?.username || "",
+     |                       ^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  77 |   });
+  78 |
+  79 |   const [error, setError] = useState<string | null>(null);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    react-hooks/refs
+   76:23  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:76:23
+  74 |     username: profile?.username || null,
+  75 |     avatar_id: profile?.avatar_id || "avatar-1",
+> 76 |     _username_string: profile?.username || "",
+     |                       ^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  77 |   });
+  78 |
+  79 |   const [error, setError] = useState<string | null>(null);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/refs
+   83:9   warning  'supabase' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                @typescript-eslint/no-unused-vars
+   95:6   error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:95:6
+  93 |       });
+  94 |     }
+> 95 |   }, [profile]);
+     |      ^^^^^^^^^ Cannot access ref value during render
+  96 |
+  97 |   const handleSubmit = async (e: React.FormEvent) => {
+  98 |     e.preventDefault();                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        react-hooks/refs
+   95:7   error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:95:7
+  93 |       });
+  94 |     }
+> 95 |   }, [profile]);
+     |       ^^^^^^^ Cannot access ref value during render
+  96 |
+  97 |   const handleSubmit = async (e: React.FormEvent) => {
+  98 |     e.preventDefault();                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         react-hooks/refs
+  145:14  warning  'err' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              @typescript-eslint/no-unused-vars
+  153:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:153:21
+  151 |
+  152 |   return (
+> 153 |     <AppShell user={shellUser}>
+      |                     ^^^^^^^^^ Cannot access ref value during render
+  154 |       <div className="min-h-screen bg-background text-foreground">
+  155 |         {/* Header */}
+  156 |         <header className="border-b border-border bg-card/80 backdrop-blur px-4 py-3 sm:px-6">                                                                                                                                                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  188:31  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:188:31
+  186 |                 <div className="flex items-center justify-center gap-3">
+  187 |                   <AvatarSvg
+> 188 |                     avatarId={shellUser?.avatarId || "avatar-1"}
+      |                               ^^^^^^^^^ Cannot access ref value during render
+  189 |                     className="h-20 w-20 rounded-full object-cover border border-emerald-200"
+  190 |                   />
+  191 |                   <div>                                                                                                                                                                                                                                                                                                                                                                                    react-hooks/refs
+  188:31  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:188:31
+  186 |                 <div className="flex items-center justify-center gap-3">
+  187 |                   <AvatarSvg
+> 188 |                     avatarId={shellUser?.avatarId || "avatar-1"}
+      |                               ^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  189 |                     className="h-20 w-20 rounded-full object-cover border border-emerald-200"
+  190 |                   />
+  191 |                   <div>                                                                                                                                                                                                                                                                                                                                                                          react-hooks/refs
+  188:31  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:188:31
+  186 |                 <div className="flex items-center justify-center gap-3">
+  187 |                   <AvatarSvg
+> 188 |                     avatarId={shellUser?.avatarId || "avatar-1"}
+      |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  189 |                     className="h-20 w-20 rounded-full object-cover border border-emerald-200"
+  190 |                   />
+  191 |                   <div>                                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  193:24  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:193:24
+  191 |                   <div>
+  192 |                     <h1 className="text-2xl font-extrabold tracking-tight">
+> 193 |                       {shellUser?.fullName || "Sobat Quran"}
+      |                        ^^^^^^^^^ Cannot access ref value during render
+  194 |                     </h1>
+  195 |                     <p className="text-muted-foreground">{user?.email || ""}</p>
+  196 |                   </div>                                                                                                                                                                                                                                                                                                                                                                                                        react-hooks/refs
+  193:24  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:193:24
+  191 |                   <div>
+  192 |                     <h1 className="text-2xl font-extrabold tracking-tight">
+> 193 |                       {shellUser?.fullName || "Sobat Quran"}
+      |                        ^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  194 |                     </h1>
+  195 |                     <p className="text-muted-foreground">{user?.email || ""}</p>
+  196 |                   </div>                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/refs
+  193:24  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:193:24
+  191 |                   <div>
+  192 |                     <h1 className="text-2xl font-extrabold tracking-tight">
+> 193 |                       {shellUser?.fullName || "Sobat Quran"}
+      |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  194 |                     </h1>
+  195 |                     <p className="text-muted-foreground">{user?.email || ""}</p>
+  196 |                   </div>                                                                                                                                                                                                                                                                                                                                                                             react-hooks/refs
+  195:59  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:195:59
+  193 |                       {shellUser?.fullName || "Sobat Quran"}
+  194 |                     </h1>
+> 195 |                     <p className="text-muted-foreground">{user?.email || ""}</p>
+      |                                                           ^^^^ Cannot access ref value during render
+  196 |                   </div>
+  197 |                 </div>
+  198 |                                                                                                                                                                                                                                                                                                                                                                                                                                                       react-hooks/refs
+  195:59  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:195:59
+  193 |                       {shellUser?.fullName || "Sobat Quran"}
+  194 |                     </h1>
+> 195 |                     <p className="text-muted-foreground">{user?.email || ""}</p>
+      |                                                           ^^^^^^^^^^^ Cannot access ref value during render
+  196 |                   </div>
+  197 |                 </div>
+  198 |                                                                                                                                                                                                                                                                                                                                                                                                                                                react-hooks/refs
+  195:59  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:195:59
+  193 |                       {shellUser?.fullName || "Sobat Quran"}
+  194 |                     </h1>
+> 195 |                     <p className="text-muted-foreground">{user?.email || ""}</p>
+      |                                                           ^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  196 |                   </div>
+  197 |                 </div>
+  198 |                                                                                                                                                                                                                                                                                                                                                                                                                                          react-hooks/refs
+  214:14  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:214:14
+  212 |
+  213 |             {/* Edit Profile Form */}
+> 214 |             {user ? (
+      |              ^^^^ Cannot access ref value during render
+  215 |               <div className="rounded-2xl border border-border bg-card p-6">
+  216 |                 {success && (
+  217 |                   <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">                                                                                                                                                                                                                                                                                                                                               react-hooks/refs
+  310:50  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:310:50
+  308 |                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
+  309 |                     <span className="font-semibold">Username:</span>
+> 310 |                     <span className="break-all">{profile?.username || "belum diatur"}</span>
+      |                                                  ^^^^^^^ Cannot access ref value during render
+  311 |                   </div>
+  312 |                 </form>
+  313 |               </div>                                                                                                                                                                                                                                                                                                                                                   react-hooks/refs
+  310:50  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:310:50
+  308 |                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
+  309 |                     <span className="font-semibold">Username:</span>
+> 310 |                     <span className="break-all">{profile?.username || "belum diatur"}</span>
+      |                                                  ^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  311 |                   </div>
+  312 |                 </form>
+  313 |               </div>                                                                                                                                                                                                                                                                                                                                         react-hooks/refs
+  310:50  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\app\settings\page.tsx:310:50
+  308 |                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
+  309 |                     <span className="font-semibold">Username:</span>
+> 310 |                     <span className="break-all">{profile?.username || "belum diatur"}</span>
+      |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  311 |                   </div>
+  312 |                 </form>
+  313 |               </div>                                                                                                                                                                                                                                                                                                                       react-hooks/refs
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\components\prayer\PrayerReminderWidget.tsx
+   10:8   warning  'Link' is defined but never used                                                                                                                                                                                                                                      @typescript-eslint/no-unused-vars
+  132:6   warning  React Hook useCallback has missing dependencies: 'pref.reminderMinutes' and 'pref.zonaWaktu'. Either include them or remove the dependency array                                                                                                                      react-hooks/exhaustive-deps
+  167:6   warning  React Hook useEffect has a missing dependency: 'pref.reminderMinutes'. Either include it or remove the dependency array. You can also replace multiple useState variables with useReducer if 'setRemainingSeconds' needs the current value of 'pref.reminderMinutes'  react-hooks/exhaustive-deps
+  194:11  warning  'now' is assigned a value but never used                                                                                                                                                                                                                              @typescript-eslint/no-unused-vars
+  261:26  error    React Hook "useMemo" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?                                                                             react-hooks/rules-of-hooks
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\components\pwa\PwaRegister.tsx
+  51:10  warning  'showIosGuide' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\components\settings\SettingsForm.tsx
+    4:8   warning  'Link' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      @typescript-eslint/no-unused-vars
+    6:3   warning  'BookOpen' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  @typescript-eslint/no-unused-vars
+    7:3   warning  'Clock' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+    8:3   warning  'GraduationCap' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             @typescript-eslint/no-unused-vars
+    9:3   warning  'Home' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      @typescript-eslint/no-unused-vars
+   10:3   warning  'LogIn' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+   11:3   warning  'Moon' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      @typescript-eslint/no-unused-vars
+   12:3   warning  'Settings' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  @typescript-eslint/no-unused-vars
+   14:10  warning  'AvatarSvg' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 @typescript-eslint/no-unused-vars
+   41:9   warning  'derivedUsername' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  @typescript-eslint/no-unused-vars
+   58:11  warning  'theme' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            @typescript-eslint/no-unused-vars
+   58:18  warning  'toggleTheme' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      @typescript-eslint/no-unused-vars
+   59:9   warning  'supabase' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         @typescript-eslint/no-unused-vars
+   63:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\components\settings\SettingsForm.tsx:63:5
+  61 |   // Update form state when props change
+  62 |   useEffect(() => {
+> 63 |     setForm({
+     |     ^^^^^^^ Avoid calling setState() directly within an effect
+  64 |       full_name: profile?.full_name ?? user?.fullName ?? "",
+  65 |       username: profile?.username ?? user?.username ?? null,
+  66 |       _username_string: profile?.username ?? user?.username ?? "",  react-hooks/set-state-in-effect
+  120:14  warning  'err' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       @typescript-eslint/no-unused-vars
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\components\theme\ThemeProvider.tsx
+  39:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\dimas\OneDrive\vibeCode\sobatQuran\src\components\theme\ThemeProvider.tsx:39:7
+  37 |             : "light";
+  38 |
+> 39 |       setThemeState(initial);
+     |       ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  40 |       document.documentElement.classList.toggle("dark", initial === "dark");
+  41 |     } catch {
+  42 |       // Fallback if localStorage unavailable  react-hooks/set-state-in-effect
+
+✖ 70 problems (42 errors, 28 warnings)
+

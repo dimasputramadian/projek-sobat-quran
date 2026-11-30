@@ -1,0 +1,28 @@
+{
+  "name": "Sobat Quran — Teman Ibadah & Belajar Al-Qur'an",
+  "short_name": "Sobat Quran",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#047857",
+  "theme_color": "#047857",
+  "orientation": "portrait-primary",
+  "description": "Web app edukasi Al-Qur'an, murattal, tafsir, dan pengingat waktu salat untuk remaja Indonesia",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
