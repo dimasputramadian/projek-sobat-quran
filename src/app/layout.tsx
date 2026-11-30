@@ -3,6 +3,7 @@ import { Amiri, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { PwaRegister } from "@/components/pwa/PwaRegister";
+import { RenunganSejenakModal } from "@/components/reflection/RenunganSejenakModal";
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -63,6 +64,7 @@ export default function RootLayout({
       <body className="min-h-full font-sans bg-background text-foreground">
         <ThemeProvider>
           <PwaRegister />
+          <RenunganSejenakModal />
           {children}
         </ThemeProvider>
       </body>
