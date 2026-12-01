@@ -1,8 +1,6 @@
 "use client";
 
-export const dynamic = "force-dynamic";
-
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   CalendarDays,
@@ -16,11 +14,18 @@ import {
   type PrayerPrefState,
 } from "@/components/prayer/PrayerReminderWidget";
 import type { PrayerScheduleData } from "@/types/prayer";
+import {
+  DEFAULT_REMINDER_MINUTES,
+  getDateKey,
+  getTimezoneForProvinsi,
+  getZonedParts,
+} from "@/lib/prayer";
 
 type PrayerPref = {
   provinsi: string;
   kabkota: string;
   reminderMinutes: number;
+  zonaWaktu?: string;
 };
 
 type ScheduleResult = {
@@ -32,7 +37,7 @@ type ScheduleResult = {
 const DEFAULT_PREF: PrayerPref = {
   provinsi: "DKI Jakarta",
   kabkota: "Kota Jakarta",
-  reminderMinutes: 30,
+  reminderMinutes: DEFAULT_REMINDER_MINUTES,
 };
 
 function normalizePref(input?: Partial<PrayerPrefState> | null): PrayerPref {
@@ -50,6 +55,10 @@ function normalizePref(input?: Partial<PrayerPrefState> | null): PrayerPref {
       Number.isFinite(input.reminderMinutes)
         ? Math.max(0, input.reminderMinutes)
         : DEFAULT_PREF.reminderMinutes,
+    zonaWaktu:
+      typeof input?.zonaWaktu === "string" && input.zonaWaktu
+        ? input.zonaWaktu
+        : undefined,
   };
 }
 
@@ -193,23 +202,55 @@ export function PrayerScheduleClient({
     return cities[0];
   }, [cities, pref.kabkota]);
 
-  const resolvedPref = useMemo(
-    () => ({ ...pref, kabkota: resolvedKabkota }),
-    [pref, resolvedKabkota]
+  const tz = useMemo(
+    () => pref.zonaWaktu || getTimezoneForProvinsi(pref.provinsi),
+    [pref.zonaWaktu, pref.provinsi]
   );
 
-  // Save location for guests and members. The widget reads the same values
-  // through prefOverride so it updates immediately without a full reload.
+  const resolvedPref = useMemo(
+    () => ({
+      ...pref,
+      kabkota: resolvedKabkota,
+      zonaWaktu: tz,
+    }),
+    [pref, resolvedKabkota, tz]
+  );
+
+  // Simpan preferensi. localStorage (guest + member) disimpan saat berubah;
+  // DB hanya di-PUT kalau member DAN nilai benar-benar berubah — TIDAK di
+  // mount, tidak berulang. `zonaWaktu` hanya localStorage (tidak ada kolom DB).
+  const lastSavedKey = useRef<string | null>(null);
   useEffect(() => {
     if (!prefHydrated || !resolvedPref.kabkota) return;
 
+    const stored = {
+      provinsi: resolvedPref.provinsi,
+      kabkota: resolvedPref.kabkota,
+      reminderMinutes: resolvedPref.reminderMinutes,
+      zonaWaktu: resolvedPref.zonaWaktu,
+    };
+
     try {
-      localStorage.setItem(LOCAL_PREF_KEY, JSON.stringify(resolvedPref));
+      localStorage.setItem(LOCAL_PREF_KEY, JSON.stringify(stored));
     } catch {
       // localStorage may be unavailable (private mode); request still works.
     }
 
     if (!isAuthenticated) return;
+
+    const dbKey = JSON.stringify([
+      resolvedPref.provinsi,
+      resolvedPref.kabkota,
+      resolvedPref.reminderMinutes,
+    ]);
+    if (lastSavedKey.current === dbKey) return;
+
+    // Mount pertama: catat nilai, jangan tulis DB sia-sia.
+    if (lastSavedKey.current === null) {
+      lastSavedKey.current = dbKey;
+      return;
+    }
+    lastSavedKey.current = dbKey;
 
     const controller = new AbortController();
     fetch("/api/prayer-preferences", {
@@ -218,7 +259,7 @@ export function PrayerScheduleClient({
       body: JSON.stringify({
         provinsi: resolvedPref.provinsi,
         kabkota: resolvedPref.kabkota,
-        reminder_minutes: resolvedPref.reminderMinutes,
+        reminder_minutes: Math.min(180, Math.max(5, resolvedPref.reminderMinutes)),
       }),
       signal: controller.signal,
     }).catch(() => {
@@ -230,25 +271,21 @@ export function PrayerScheduleClient({
 
   // Read the browser clock only after mount. Never read Date.now()/new Date()
   // directly in render, because that would make the prerendered output unstable.
+  // Bulan/tahun + "hari ini" dihitung dalam ZONA WILAYAH (bukan tz browser).
   useEffect(() => {
     if (typeof window === "undefined") return;
     const timer = window.setTimeout(() => {
       const now = new Date();
-      const todayKey = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, "0"),
-        String(now.getDate()).padStart(2, "0"),
-      ].join("-");
-
+      const parts = getZonedParts(now, tz);
       setCalendar({
-        bulan: now.getMonth() + 1,
-        tahun: now.getFullYear(),
-        todayKey,
+        bulan: parts.month,
+        tahun: parts.year,
+        todayKey: getDateKey(now, tz),
       });
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [tz]);
 
   const scheduleRequestKey = calendar
     ? JSON.stringify([
@@ -356,6 +393,11 @@ export function PrayerScheduleClient({
     setPref((prev) => ({ ...prev, kabkota }));
   };
 
+  const handleReminderChange = (reminderMinutes: number) => {
+    const clamped = Math.min(180, Math.max(5, reminderMinutes));
+    setPref((prev) => ({ ...prev, reminderMinutes: clamped }));
+  };
+
   const retryProvinces = () => {
     setProvincesLoading(true);
     setProvincesError(null);
@@ -421,6 +463,26 @@ export function PrayerScheduleClient({
             </select>
           </label>
         </div>
+
+        {/* Reminder sebelum salat (menit). Selaras PRD default 60, DB 5..180. */}
+        <label className="space-y-1.5 block">
+          <span className="text-xs font-semibold text-muted-foreground">
+            Pengingat sebelum salat
+          </span>
+          <select
+            value={resolvedPref.reminderMinutes}
+            onChange={(event) =>
+              handleReminderChange(Number(event.target.value))
+            }
+            className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 sm:max-w-xs"
+          >
+            {[15, 30, 45, 60, 90, 120, 180].map((minutes) => (
+              <option key={minutes} value={minutes}>
+                {minutes} menit
+              </option>
+            ))}
+          </select>
+        </label>
 
         {provincesLoading && (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">

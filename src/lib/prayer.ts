@@ -4,109 +4,129 @@ import type {
   PrayerTimeItem,
 } from "@/types/prayer";
 
-// Zona waktu wilayah Indonesia.
-export function getTimezoneForProvinsi(
-  provinsi: string
-): string {
-  const name = provinsi.toLowerCase();
+// Satu sumber kebenaran waktu salat. Indonesia tidak punya DST, tapi kita
+// tetap pakai Intl + IANA timezone (bukan offset hardcoded) supaya benar &
+// konsisten. Semua fungsi pure (tak membaca jam sistem sendiri; `now` wajib
+// diberikan) agar aman dipakai di SSR + client + test.
 
-  if (/papua|maluku/.test(name)) {
-    return "Asia/Jayapura";
-  }
+// Default reminder selaras PRD + DB (prayer_preferences.reminder_minutes
+// default 60, check 5..180).
+export const DEFAULT_REMINDER_MINUTES = 60;
 
-  if (
-    /bali|nusa tenggara|sulawesi|gorontalo|kalimantan\s+(timur|utara|selatan)/.test(name)
-  ) {
-    return "Asia/Makassar";
-  }
+export const FIVE_PRAYER_FIELDS = [
+  { name: "Subuh", field: "subuh" },
+  { name: "Dzuhur", field: "dzuhur" },
+  { name: "Ashar", field: "ashar" },
+  { name: "Maghrib", field: "maghrib" },
+  { name: "Isya", field: "isya" },
+] as const;
 
+// ---- Zona waktu wilayah Indonesia ----
+// Satu regex dipakai baik server maupun client. `provinsi` dari EQuran.id.
+const WIT_RE = /papua|maluku/i;
+const WITA_RE =
+  /bali|nusa\s+tenggara|sulawesi|gorontalo|kalimantan\s+(selatan|timur|utara)/i;
+
+export function getTimezoneForProvinsi(provinsi: string): string {
+  const name = provinsi.trim();
+  if (WIT_RE.test(name)) return "Asia/Jayapura";
+  if (WITA_RE.test(name)) return "Asia/Makassar";
   return "Asia/Jakarta";
 }
 
-// Date menyimpan waktu aktual, bukan jam lokal palsu.
-// Panggil dari effect atau event handler.
-// Wajib menyediakan `now` agar tidak ada nilai tidak stabil di SSR.
-export function getCurrentTimeInTimezone(
-  timezone: string,
-  now: Date
-): Date {
-  void timezone;
-  return new Date(now.getTime());
+// ---- Komponen tanggal/jam dalam zona waktu (Intl) ----
+export interface ZonedParts {
+  year: number;
+  month: number; // 1-12
+  day: number; // 1-31
+  hour: number; // 0-23
+  minute: number;
+  second: number;
 }
 
-// Mendapatkan komponen tanggal sesuai zona waktu.
-function getZonedParts(
-  date: Date,
-  timezone: string
-) {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
+const zonedFormatterCache = new Map<string, Intl.DateTimeFormat>();
 
-  return Object.fromEntries(
-    formatter.formatToParts(date).map(
-      (part) => [part.type, part.value]
-    )
-  );
+function getZonedFormatter(timezone: string): Intl.DateTimeFormat {
+  let fmt = zonedFormatterCache.get(timezone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    zonedFormatterCache.set(timezone, fmt);
+  }
+  return fmt;
 }
 
-function getDateKey(
-  date: Date,
-  timezone: string
-): string {
-  const parts = getZonedParts(date, timezone);
-
-  return `${parts.year}-${parts.month}-${parts.day}`;
+export function getZonedParts(date: Date, timezone: string): ZonedParts {
+  const parts = getZonedFormatter(timezone).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes, fallback: number) => {
+    const raw = parts.find((p) => p.type === type)?.value;
+    const n = raw === undefined ? NaN : Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  return {
+    year: get("year", date.getUTCFullYear()),
+    month: get("month", date.getUTCMonth() + 1),
+    day: get("day", date.getUTCDate()),
+    hour: get("hour", date.getUTCHours()),
+    minute: get("minute", date.getUTCMinutes()),
+    second: get("second", date.getUTCSeconds()),
+  };
 }
 
-// Mendapatkan tanggal kalender berikutnya.
-function getTomorrowDate(dateKey: string): string {
-  const timestamp =
-    Date.parse(`${dateKey}T00:00:00Z`) + 86400000;
-
-  return new Date(timestamp)
-    .toISOString()
-    .slice(0, 10);
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
 }
 
-// Mengubah jadwal HH:mm menjadi timestamp aktual.
-function parsePrayerTime(
+// `YYYY-MM-DD` dalam zona waktu. Dipakai untuk mencocokkan `tanggal_lengkap`.
+export function getDateKey(date: Date, timezone: string): string {
+  const p = getZonedParts(date, timezone);
+  return `${p.year}-${pad2(p.month)}-${pad2(p.day)}`;
+}
+
+// `YYYY-MM` dalam zona waktu (untuk bulan/tahun request & tanggal).
+export function getMonthKey(date: Date, timezone: string): string {
+  const p = getZonedParts(date, timezone);
+  return `${p.year}-${pad2(p.month)}`;
+}
+
+// Tanggal kalender berikutnya (UTC-safe; naive midnight UTC + 1 hari).
+export function getTomorrowDate(dateKey: string): string {
+  const ts = Date.parse(`${dateKey}T00:00:00Z`) + 86400000;
+  return new Date(ts).toISOString().slice(0, 10);
+}
+
+// ---- Parsing waktu salat HH:mm di tanggal + zona -> timestamp aktual ----
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function parsePrayerTime(
   dateKey: string,
   hhmm: string,
   timezone: string
 ): Date {
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)) {
-    return new Date(NaN);
-  }
+  if (!HHMM_RE.test(hhmm)) return new Date(NaN);
 
-  const utcGuess = Date.parse(
-    `${dateKey}T${hhmm}:00Z`
+  // Tebak UTC, lalu koreksi offset zona dari hasil formatToParts. Ini
+  // menghindari hardcoded offset & benar untuk zona apa pun.
+  const utcGuess = Date.parse(`${dateKey}T${hhmm}:00Z`);
+  const p = getZonedParts(new Date(utcGuess), timezone);
+  const representedAsUtc = Date.UTC(
+    p.year,
+    p.month - 1,
+    p.day,
+    p.hour,
+    p.minute,
+    p.second
   );
-
-  const parts = getZonedParts(
-    new Date(utcGuess),
-    timezone
-  );
-
-  const representedTime = Date.UTC(
-    Number(parts.year),
-    Number(parts.month) - 1,
-    Number(parts.day),
-    Number(parts.hour),
-    Number(parts.minute),
-    Number(parts.second)
-  );
-
-  const timezoneOffset = representedTime - utcGuess;
-
-  return new Date(utcGuess - timezoneOffset);
+  const offset = representedAsUtc - utcGuess;
+  return new Date(utcGuess - offset);
 }
 
 export function parseTimeToDate(
@@ -114,129 +134,80 @@ export function parseTimeToDate(
   hhmm: string,
   timezone: string
 ): Date {
-  const dateKey = getDateKey(baseDate, timezone);
-
-  return parsePrayerTime(dateKey, hhmm, timezone);
+  return parsePrayerTime(getDateKey(baseDate, timezone), hhmm, timezone);
 }
 
-// Cari jadwal menggunakan tanggal lengkap.
-// Jangan menggunakan tanggal hari lain sebagai fallback.
+// ---- Cari jadwal hari (tanggal lengkap, tanpa fallback ke hari lain) ----
 export function findDaySchedule(
   jadwal: PrayerScheduleDay[],
   date: Date,
   timezone: string
 ): PrayerScheduleDay | null {
   const dateKey = getDateKey(date, timezone);
-
-  return (
-    jadwal.find(
-      (item) => item.tanggal_lengkap === dateKey
-    ) ?? null
-  );
+  return jadwal.find((item) => item.tanggal_lengkap === dateKey) ?? null;
 }
 
-// Daftar lima waktu salat wajib.
-export function getFivePrayersFromDay(
-  day: PrayerScheduleDay
-): PrayerTimeItem[] {
-  return [
-    { name: "Subuh", time: day.subuh },
-    { name: "Dzuhur", time: day.dzuhur },
-    { name: "Ashar", time: day.ashar },
-    { name: "Maghrib", time: day.maghrib },
-    { name: "Isya", time: day.isya },
-  ];
+export function findDayScheduleByKey(
+  jadwal: PrayerScheduleDay[],
+  dateKey: string
+): PrayerScheduleDay | null {
+  return jadwal.find((item) => item.tanggal_lengkap === dateKey) ?? null;
 }
 
-// Menentukan waktu salat berikutnya.
+// ---- Lima waktu salat wajib ----
+export function getFivePrayersFromDay(day: PrayerScheduleDay): PrayerTimeItem[] {
+  return FIVE_PRAYER_FIELDS.map(({ name, field }) => ({
+    name,
+    time: day[field],
+  })) as PrayerTimeItem[];
+}
+
+// ---- Waktu salat berikutnya ----
 export function getNextPrayerInfo(
   jadwal: PrayerScheduleDay[],
   now: Date,
   timezone: string,
-  reminderMinutes = 30
+  reminderMinutes = DEFAULT_REMINDER_MINUTES
 ): NextPrayerInfo | null {
   const todayKey = getDateKey(now, timezone);
-
   const tomorrowKey = getTomorrowDate(todayKey);
 
-  const todaySchedule = jadwal.find(
-    (day) => day.tanggal_lengkap === todayKey
-  );
-
-  const tomorrowSchedule = jadwal.find(
-    (day) => day.tanggal_lengkap === tomorrowKey
-  );
+  const todaySchedule = findDayScheduleByKey(jadwal, todayKey);
+  const tomorrowSchedule = findDayScheduleByKey(jadwal, tomorrowKey);
 
   if (!todaySchedule) return null;
 
-  const currentTimestamp = now.getTime();
-
-  const currentSecond =
-    Math.floor(currentTimestamp / 1000) * 1000;
+  const currentMs = now.getTime();
+  const currentSecond = Math.floor(currentMs / 1000) * 1000;
+  const reminderMs = Math.max(0, reminderMinutes) * 60 * 1000;
 
   const candidates = [
-    {
-      dateKey: todayKey,
-      day: todaySchedule,
-      isTomorrow: false,
-    },
-    {
-      dateKey: tomorrowKey,
-      day: tomorrowSchedule,
-      isTomorrow: true,
-    },
+    { dateKey: todayKey, day: todaySchedule, isTomorrow: false },
+    { dateKey: tomorrowKey, day: tomorrowSchedule, isTomorrow: true },
   ];
 
   let nextPrayer: NextPrayerInfo | null = null;
 
   for (const candidate of candidates) {
     if (!candidate.day) continue;
-
-    const prayers = getFivePrayersFromDay(
-      candidate.day
-    );
-
-    for (const prayer of prayers) {
+    for (const prayer of getFivePrayersFromDay(candidate.day)) {
       const targetDate = parsePrayerTime(
         candidate.dateKey,
         prayer.time,
         timezone
       );
-
-      const targetTimestamp = targetDate.getTime();
-
-      if (!Number.isFinite(targetTimestamp)) {
-        continue;
-      }
-
-      // Abaikan salat yang waktunya sudah lewat.
-      if (targetTimestamp < currentSecond) {
-        continue;
-      }
-
-      if (
-        nextPrayer &&
-        targetTimestamp >= nextPrayer.targetDate.getTime()
-      ) {
-        continue;
-      }
-
-      const remainingSeconds = Math.max(
-        0,
-        Math.ceil(
-          (targetTimestamp - currentTimestamp) / 1000
-        )
-      );
+      const targetMs = targetDate.getTime();
+      if (!Number.isFinite(targetMs)) continue;
+      if (targetMs < currentSecond) continue; // sudah lewat
+      if (nextPrayer && targetMs >= nextPrayer.targetDate.getTime()) continue;
 
       nextPrayer = {
         name: prayer.name,
         time: prayer.time,
         targetDate,
-        remainingSeconds,
+        remainingSeconds: Math.max(0, Math.ceil((targetMs - currentMs) / 1000)),
         isTomorrow: candidate.isTomorrow,
-        isWithinReminder:
-          remainingSeconds <=
-          Math.max(0, reminderMinutes) * 60,
+        isWithinReminder: targetMs - currentMs <= reminderMs,
       };
     }
   }
@@ -244,19 +215,13 @@ export function getNextPrayerInfo(
   return nextPrayer;
 }
 
-// Format countdown HH:mm:ss.
-export function formatCountdown(
-  totalSeconds: number
-): string {
+// ---- Format countdown HH:mm:ss ----
+export function formatCountdown(totalSeconds: number): string {
   const safe = Number.isFinite(totalSeconds)
     ? Math.max(0, Math.ceil(totalSeconds))
     : 0;
-
   const hours = Math.floor(safe / 3600);
   const minutes = Math.floor((safe % 3600) / 60);
   const seconds = safe % 60;
-
-  return [hours, minutes, seconds]
-    .map((value) => String(value).padStart(2, "0"))
-    .join(":");
+  return [hours, minutes, seconds].map((v) => String(v).padStart(2, "0")).join(":");
 }

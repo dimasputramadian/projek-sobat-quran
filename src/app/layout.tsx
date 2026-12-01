@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Amiri, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
-import { RenunganSejenakModal } from "@/components/reflection/RenunganSejenakModal";
+import { PwaRegister } from "@/components/pwa/PwaRegister";
+import { THEME_NO_FLASH_SCRIPT } from "@/components/theme/ThemeProvider";
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -62,11 +63,12 @@ export default function RootLayout({
       className={`${jakarta.variable} ${amiri.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_NO_FLASH_SCRIPT }} />
+      </head>
       <body className="min-h-full font-sans bg-background text-foreground">
-        <ThemeProvider>
-          <RenunganSejenakModal />
-          {children}
-        </ThemeProvider>
+        <ThemeProvider>{children}</ThemeProvider>
+        <PwaRegister />
       </body>
     </html>
   );

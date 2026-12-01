@@ -6,6 +6,11 @@ import { getRandomReflection, type Reflection } from "@/lib/reflections";
 type AudioContextConstructor = typeof AudioContext;
 
 const EXIT_DURATION_MS = 150;
+export const RENUNGAN_SHOWN_SESSION_KEY = "sobat-quran-renungan-shown";
+
+// Dipakai hanya kalau sessionStorage diblokir. Reset tiap reload karena modul
+// dievaluasi ulang, sehingga perilaku tetap "sekali per sesi login".
+let fallbackShownThisLoad = false;
 
 /**
  * Dua nada pendek "ting-tung" dengan volume rendah dan fade-out (~300 ms).
@@ -67,7 +72,6 @@ export function RenunganSejenakModal() {
   // Render awal selalu tertutup agar prerender/Cache Components tetap stabil.
   const [reflection, setReflection] = useState<Reflection | null>(null);
   const [isClosing, setIsClosing] = useState(false);
-  const hasChosenRef = useRef(false);
   const continueButtonRef = useRef<HTMLButtonElement>(null);
 
   const requestClose = useCallback(() => {
@@ -84,10 +88,25 @@ export function RenunganSejenakModal() {
   }, []);
 
   useEffect(() => {
-    // Guard ini bertahan pada Strict Mode: satu kali pilih per page load.
-    if (hasChosenRef.current) return;
-    hasChosenRef.current = true;
-    setReflection(getRandomReflection());
+    if (typeof window === "undefined") return;
+
+    // Flag ditulis sebelum memilih teks, jadi Strict Mode / remount saat
+    // pindah halaman tidak memicu suara dua kali.
+    let shouldShow = false;
+    try {
+      if (window.sessionStorage.getItem(RENUNGAN_SHOWN_SESSION_KEY) !== "1") {
+        window.sessionStorage.setItem(RENUNGAN_SHOWN_SESSION_KEY, "1");
+        shouldShow = true;
+      }
+    } catch {
+      if (!fallbackShownThisLoad) {
+        fallbackShownThisLoad = true;
+        shouldShow = true;
+      }
+    }
+    if (!shouldShow) return;
+    // Di luar effect body supaya tidak memicu cascading render saat hydration.
+    window.setTimeout(() => setReflection(getRandomReflection()), 0);
   }, []);
 
   // Cleanup berjalan segera saat penutupan dimulai => tetap hening saat tutup.

@@ -1,12 +1,15 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { AlertCircle } from "lucide-react";
-import { AppShell, type ShellUser } from "@/components/layout/AppShell";
+
 import { SurahListClient } from "@/components/quran/SurahListClient";
 import { RetryButton } from "@/components/ui/RetryButton";
 import { getAllSurahs } from "@/lib/equran";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentUserContext } from "@/lib/supabase/queries";
+import {
+  getReadingProgress,
+  getShellUser,
+} from "@/lib/supabase/queries";
 
 export default function QuranPage() {
   return (
@@ -20,29 +23,29 @@ async function QuranPageContent() {
   await connection();
 
   const supabase = await createClient();
-  const ctx = await getCurrentUserContext(supabase);
 
-  const shellUser: ShellUser | null = ctx.user
-    ? {
-        id: ctx.user.id,
-        email: ctx.user.email,
-        fullName: ctx.profile?.full_name || "Sobat Quran",
-        avatarId: ctx.profile?.avatar_id || "avatar-1",
-      }
-    : null;
+  // Auth (Supabase) dan data publik surah independent -> paralel.
+  const surahsPromise = getAllSurahs()
+    .then((surahs) => ({ surahs, errorMsg: null as string | null }))
+    .catch((err) => ({
+      surahs: null,
+      errorMsg:
+        err instanceof Error ? err.message : "Gagal memuat daftar surah.",
+    }));
 
-  let surahs = null;
-  let errorMsg: string | null = null;
+  const [shell, { surahs, errorMsg }] = await Promise.all([
+    getShellUser(supabase),
+    surahsPromise,
+  ]);
 
-  try {
-    surahs = await getAllSurahs();
-  } catch (err) {
-    errorMsg =
-      err instanceof Error ? err.message : "Gagal memuat daftar surah.";
-  }
+  // Hanya query yang benar-benar dipakai halaman ini.
+  const readingProgress =
+    shell.user && supabase
+      ? await getReadingProgress(supabase, shell.user.id).catch(() => null)
+      : null;
 
   return (
-    <AppShell user={shellUser}>
+    <>
       {errorMsg || !surahs ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-900 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200 space-y-3">
           <div className="flex items-start gap-3">
@@ -55,11 +58,8 @@ async function QuranPageContent() {
           <RetryButton />
         </div>
       ) : (
-        <SurahListClient
-          surahs={surahs}
-          readingProgress={ctx.readingProgress}
-        />
+        <SurahListClient surahs={surahs} readingProgress={readingProgress} />
       )}
-    </AppShell>
+    </>
   );
 }

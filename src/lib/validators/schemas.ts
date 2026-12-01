@@ -41,12 +41,15 @@ export const profileUpdateSchema = z.object({
     .trim()
     .min(2, "Nama minimal 2 karakter")
     .max(80, "Nama maksimal 80 karakter"),
+  // username opsional: `undefined`, `null`, atau `""` = kosong; kalau diisi
+  // harus 3-24 karakter (huruf, angka, _).
   username: z
     .string()
     .trim()
     .regex(/^[a-zA-Z0-9_]{3,24}$/, "Username 3-24 karakter (huruf, angka, _)")
     .optional()
-    .or(z.literal("")),
+    .or(z.literal(""))
+    .nullable(),
   avatar_id: z.string().regex(/^avatar-[1-6]$/, "Avatar tidak valid"),
 });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cacheLife } from "next/cache";
 import type { SurahDetail, SurahSummary, SurahTafsir } from "@/types/quran";
 import type { PrayerScheduleData } from "@/types/prayer";
 
@@ -110,55 +111,61 @@ async function fetchEquranJson<T>(
   return parsed.data;
 }
 
+// 'use cache': cache hasil di server. Qur'an statis -> hampir tak berubah.
+// Kunci cache = argumen (nomor) + build. cacheLife mengatur freshness.
 export async function getAllSurahs(): Promise<SurahSummary[]> {
+  "use cache";
+  cacheLife("days");
   return fetchEquranJson(
     "/surat",
-    { next: { revalidate: 86400 } },
+    {},
     z.array(surahSummarySchema)
   ) as Promise<SurahSummary[]>;
 }
 
 export async function getSurahDetail(nomor: number): Promise<SurahDetail> {
+  "use cache";
+  cacheLife("days");
   if (!Number.isInteger(nomor) || nomor < 1 || nomor > 114) {
     throw new Error("Nomor surah harus antara 1 sampai 114");
   }
   return fetchEquranJson(
     `/surat/${nomor}`,
-    { next: { revalidate: 86400 } },
+    {},
     surahDetailSchema
   ) as Promise<SurahDetail>;
 }
 
 export async function getSurahTafsir(nomor: number): Promise<SurahTafsir> {
+  "use cache";
+  cacheLife("days");
   if (!Number.isInteger(nomor) || nomor < 1 || nomor > 114) {
     throw new Error("Nomor surah harus antara 1 sampai 114");
   }
   return fetchEquranJson(
     `/tafsir/${nomor}`,
-    { next: { revalidate: 86400 } },
+    {},
     surahTafsirSchema
   ) as Promise<SurahTafsir>;
 }
 
 export async function getPrayerProvinces(): Promise<string[]> {
-  return fetchEquranJson(
-    "/shalat/provinsi",
-    { next: { revalidate: 86400 } },
-    z.array(z.string())
-  );
+  "use cache";
+  cacheLife("days");
+  return fetchEquranJson("/shalat/provinsi", {}, z.array(z.string()));
 }
 
 export async function getPrayerKabkota(provinsi: string): Promise<string[]> {
+  "use cache";
+  cacheLife("days");
+  // Upstream POST tidak di-cache oleh Next; 'use cache' meng-cache hasil
+  // fungsi ini (kunci = provinsi).
   return fetchEquranJson(
     "/shalat/kabkota",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ provinsi }),
-      // POST is not cached by default in Next.js; force-cache opts it into
-      // the Data Cache (keyed by URL + body) so repeated loads skip upstream.
-      cache: "force-cache",
-      next: { revalidate: 86400 },
     },
     z.array(z.string())
   );
@@ -170,14 +177,16 @@ export async function getPrayerSchedule(params: {
   bulan: number;
   tahun: number;
 }): Promise<PrayerScheduleData> {
+  "use cache";
+  cacheLife("hours"); // jadwal salat bulanan; segar ~1 jam
+  // Upstream POST tidak di-cache oleh Next; 'use cache' meng-cache hasil
+  // fungsi ini (kunci = provinsi/kabkota/bulan/tahun).
   return fetchEquranJson(
     "/shalat",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(params),
-      cache: "force-cache",
-      next: { revalidate: 3600 },
     },
     prayerScheduleDataSchema
   );

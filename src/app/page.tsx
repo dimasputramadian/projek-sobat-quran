@@ -13,7 +13,7 @@ import { SobatQuranLogo } from "@/components/brand/Logo";
 import { AvatarSvg } from "@/components/brand/Avatars";
 import { InstallPwaCard } from "@/components/pwa/PwaRegister";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentUserContext } from "@/lib/supabase/queries";
+import { getShellUser } from "@/lib/supabase/queries";
 
 function GuestNavLinks() {
   return (
@@ -39,16 +39,17 @@ function GuestNavLinks() {
 async function LandingAuthNav() {
   await connection();
   const supabase = await createClient();
-  const ctx = await getCurrentUserContext(supabase);
+  // Versi ringan: hanya user + profile, tidak ambil data tambahan.
+  const { user, profile } = await getShellUser(supabase);
 
-  if (!ctx.user) return <GuestNavLinks />;
+  if (!user) return <GuestNavLinks />;
 
   return (
     <Link
       href="/dashboard"
       className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 transition"
     >
-      <AvatarSvg avatarId={ctx.profile?.avatar_id} className="h-5 w-5" />
+      <AvatarSvg avatarId={profile?.avatar_id} className="h-5 w-5" />
       <span>Dashboard</span>
     </Link>
   );

@@ -1,5 +1,7 @@
-"use server";
-
+// Catatan: file ini server-only. JANGAN tambahkan direktif "use server" di sini.
+// "use server" akan mendaftarkan `createClient` sebagai Server Action publik
+// (lihat .next/server/server-reference-manifest.json). Client Components tidak
+// boleh mengimpor modul ini; pakai "@/lib/supabase/client" untuk browser.
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabaseConfig, isSupabaseConfigured } from "@/lib/env";

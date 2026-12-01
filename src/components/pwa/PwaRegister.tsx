@@ -8,8 +8,29 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-// Tidak ada /sw.js di project ini, jadi pendaftaran service worker sengaja
-// tidak dilakukan. Kartu instal PWA tetap bekerja lewat beforeinstallprompt.
+// PWA: daftarkan service worker /sw.js sekali (production). SW ini hanya
+// cache aset publik + offline fallback; tidak menyimpan data pribadi.
+export function registerServiceWorker() {
+  if (typeof window === "undefined") return;
+  if (!("serviceWorker" in navigator)) return;
+  // Dev tidak punya /sw.js ter-bundle reliably; daftarkan di production.
+  if (process.env.NODE_ENV !== "production") return;
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("/sw.js", { scope: "/" })
+      .catch(() => {
+        // PWA opsional; app tetap jalan tanpa SW.
+      });
+  });
+}
+
+// Render di root layout. Kartu instal terpisah (InstallPwaCard).
+export function PwaRegister() {
+  React.useEffect(() => {
+    registerServiceWorker();
+  }, []);
+  return null;
+}
 
 export function InstallPwaCard() {
   const [deferredPrompt, setDeferredPrompt] =

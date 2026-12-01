@@ -9,7 +9,7 @@ import {
   LogIn,
   Settings,
 } from "lucide-react";
-import { AppShell, type ShellUser } from "@/components/layout/AppShell";
+import { type ShellUser } from "@/components/layout/AppShell";
 import { AvatarSvg } from "@/components/brand/Avatars";
 import { PrayerReminderWidget } from "@/components/prayer/PrayerReminderWidget";
 import { InstallPwaCard } from "@/components/pwa/PwaRegister";
@@ -41,8 +41,7 @@ async function DashboardPageContent() {
   const greetingName = shellUser ? shellUser.fullName : "Tamu";
 
   return (
-    <AppShell user={shellUser}>
-      <div className="space-y-6">
+    <div className="space-y-6">
         {/* Header Sapaan + Avatar */}
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card p-5 sm:p-6">
           <div className="flex items-center gap-4">
@@ -221,7 +220,6 @@ async function DashboardPageContent() {
         </section>
 
         <InstallPwaCard />
-      </div>
-    </AppShell>
+    </div>
   );
 }

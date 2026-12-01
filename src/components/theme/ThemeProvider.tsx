@@ -1,6 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
 type Theme = "light" | "dark";
 
 interface ThemeContextValue {
@@ -17,62 +25,74 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 const STORAGE_KEY = "sobat-quran-theme";
 
+function applyTheme(theme: Theme) {
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("dark", theme === "dark");
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  // Initialize with server-side default, hydrate on client
+  // SSR-safe initial "light"; effect menyinkronkan ke localStorage/system.
+  // Hindari flash dengan inline script di layout (lihat noFlashScript).
   const [theme, setThemeState] = useState<Theme>("light");
 
   useEffect(() => {
-    // Only execute on client side - this check is critical
     if (typeof window === "undefined") return;
-
-    // Defer the state update outside the effect body (same pattern used by the
-    // PWA card) so hydration isn't interrupted by a synchronous re-render.
-    const timer = window.setTimeout(() => {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
-        const prefersDark =
-          window.matchMedia("(prefers-color-scheme: dark)").matches;
-        const initial: Theme =
-          saved === "dark" || saved === "light"
-            ? saved
-            : prefersDark
-              ? "dark"
-              : "light";
-
-        setThemeState(initial);
-        document.documentElement.classList.toggle("dark", initial === "dark");
-      } catch {
-        // Fallback if localStorage unavailable
-        setThemeState("light");
+    let initial: Theme = "light";
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY) as Theme | null;
+      if (saved === "dark" || saved === "light") {
+        initial = saved;
+      } else if (
+        window.matchMedia("(prefers-color-scheme: dark)").matches
+      ) {
+        initial = "dark";
       }
+    } catch {
+      // localStorage tidak tersedia
+    }
+    // Async supaya tidak cascading render sinkron dalam effect.
+    const timer = window.setTimeout(() => {
+      setThemeState(initial);
+      applyTheme(initial);
     }, 0);
-
     return () => window.clearTimeout(timer);
   }, []);
 
-  const setTheme = (next: Theme) => {
+  const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
+    applyTheme(next);
     try {
       localStorage.setItem(STORAGE_KEY, next);
-      document.documentElement.classList.toggle("dark", next === "dark");
     } catch {
-      // Ignore localStorage errors during runtime
+      // ignore
     }
-  };
+  }, []);
 
-  const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
-  };
+  const toggleTheme = useCallback(() => {
+    setThemeState((current) => {
+      const next: Theme = current === "dark" ? "light" : "dark";
+      applyTheme(next);
+      try {
+        localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
-  return (
-    <React.Suspense fallback={null}>
-      <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
-        {children}
-      </ThemeContext.Provider>
-    </React.Suspense>
+  const value = useMemo<ThemeContextValue>(
+    () => ({ theme, toggleTheme, setTheme }),
+    [theme, toggleTheme, setTheme]
   );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {
   return useContext(ThemeContext);
 }
+
+// Inline script di <head> supaya kelas `.dark` dipasang SEBELUM paint,
+// mencegah flash light->dark. Dipakai di root layout.
+export const THEME_NO_FLASH_SCRIPT = `(function(){try{var k='${STORAGE_KEY}';var s=localStorage.getItem(k);var d=s==='dark'||s==='light'?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');}catch(e){}})();`;

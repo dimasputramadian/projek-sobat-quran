@@ -16,6 +16,7 @@ import {
 import { SobatQuranLogo } from "@/components/brand/Logo";
 import { AvatarSvg } from "@/components/brand/Avatars";
 import { useTheme } from "@/components/theme/ThemeProvider";
+import { RenunganSejenakModal } from "@/components/reflection/RenunganSejenakModal";
 
 export interface ShellUser {
   id: string;
@@ -231,6 +232,9 @@ export function AppShell({
           </div>
         </div>
       </nav>
+
+      {/* Hanya user login yang melihat renungan; halaman auth/landing tidak pakai AppShell. */}
+      {user ? <RenunganSejenakModal /> : null}
     </div>
   );
 }

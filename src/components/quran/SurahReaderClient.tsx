@@ -121,6 +121,30 @@ export function SurahReaderClient({
     return () => window.removeEventListener("hashchange", applyHash);
   }, [surah.ayat.length, totalAyahPages]);
 
+  // Lanjutkan bacaan: kalau tak ada #ayat-N di URL, scroll ke ayat terakhir
+  // dibaca untuk surah ini (dari reading_progress).
+  useEffect(() => {
+    if (/^#ayat-\d+$/.test(window.location.hash)) return;
+    const lastRead =
+      initialProgress?.surah_number === surah.nomor
+        ? initialProgress.ayah_number
+        : null;
+    if (!lastRead || lastRead < 1 || lastRead > surah.ayat.length) return;
+
+    const page = Math.min(
+      totalAyahPages,
+      Math.max(1, Math.ceil(lastRead / AYAHS_PER_PAGE))
+    );
+    // Async supaya tidak cascading render sinkron dalam effect.
+    const timer = window.setTimeout(() => {
+      setCurrentAyahPage(page);
+      setTargetAyah(lastRead);
+    }, 0);
+    // Hanya sekali saat mount; jangan override navigasi hash berikutnya.
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (targetAyah === null) return;
 
@@ -213,34 +237,42 @@ export function SurahReaderClient({
     const exists = bookmarkedAyahs.has(ayahNumber);
     setActionNotice(null);
 
-    if (exists) {
-      const res = await fetch(
-        `/api/bookmarks?surah=${surah.nomor}&ayah=${ayahNumber}`,
-        { method: "DELETE" }
-      );
-      if (res.ok) {
-        setBookmarkedAyahs((prev) => {
-          const next = new Set(prev);
-          next.delete(ayahNumber);
-          return next;
+    try {
+      if (exists) {
+        const res = await fetch(
+          `/api/bookmarks?surah=${surah.nomor}&ayah=${ayahNumber}`,
+          { method: "DELETE" }
+        );
+        if (res.ok) {
+          setBookmarkedAyahs((prev) => {
+            const next = new Set(prev);
+            next.delete(ayahNumber);
+            return next;
+          });
+          setActionNotice(`Bookmark Ayat ${ayahNumber} dihapus.`);
+        } else {
+          setActionNotice("Gagal menghapus bookmark. Coba lagi.");
+        }
+      } else {
+        const res = await fetch("/api/bookmarks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            surah_number: surah.nomor,
+            surah_name: surah.namaLatin,
+            ayah_number: ayahNumber,
+            ayah_text: teksArab.slice(0, 200),
+          }),
         });
-        setActionNotice(`Bookmark Ayat ${ayahNumber} dihapus.`);
+        if (res.ok) {
+          setBookmarkedAyahs((prev) => new Set(prev).add(ayahNumber));
+          setActionNotice(`Ayat ${ayahNumber} disimpan ke bookmark.`);
+        } else {
+          setActionNotice("Gagal menyimpan bookmark. Coba lagi.");
+        }
       }
-    } else {
-      const res = await fetch("/api/bookmarks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          surah_number: surah.nomor,
-          surah_name: surah.namaLatin,
-          ayah_number: ayahNumber,
-          ayah_text: teksArab.slice(0, 200),
-        }),
-      });
-      if (res.ok) {
-        setBookmarkedAyahs((prev) => new Set(prev).add(ayahNumber));
-        setActionNotice(`Ayat ${ayahNumber} disimpan ke bookmark.`);
-      }
+    } catch {
+      setActionNotice("Tidak dapat menyimpan bookmark. Periksa koneksi.");
     }
   };
 
@@ -250,19 +282,25 @@ export function SurahReaderClient({
       return;
     }
 
-    const res = await fetch("/api/reading-progress", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        surah_number: surah.nomor,
-        surah_name: surah.namaLatin,
-        ayah_number: ayahNumber,
-      }),
-    });
+    try {
+      const res = await fetch("/api/reading-progress", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          surah_number: surah.nomor,
+          surah_name: surah.namaLatin,
+          ayah_number: ayahNumber,
+        }),
+      });
 
-    if (res.ok) {
-      setLastReadAyah(ayahNumber);
-      setActionNotice(`Posisi baca disimpan: ${surah.namaLatin} Ayat ${ayahNumber}.`);
+      if (res.ok) {
+        setLastReadAyah(ayahNumber);
+        setActionNotice(`Posisi baca disimpan: ${surah.namaLatin} Ayat ${ayahNumber}.`);
+      } else {
+        setActionNotice("Gagal menyimpan posisi baca. Coba lagi.");
+      }
+    } catch {
+      setActionNotice("Tidak dapat menyimpan posisi baca. Periksa koneksi.");
     }
   };
 

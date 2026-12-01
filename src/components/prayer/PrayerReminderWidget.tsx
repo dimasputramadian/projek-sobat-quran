@@ -1,22 +1,21 @@
 "use client";
 
-export const dynamic = "force-dynamic";
-
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Bell, Clock, MapPin, RefreshCw } from "lucide-react";
 import type { PrayerScheduleData } from "@/types/prayer";
+import {
+  DEFAULT_REMINDER_MINUTES,
+  FIVE_PRAYER_FIELDS,
+  formatCountdown,
+  getDateKey,
+  getTimezoneForProvinsi,
+  getTomorrowDate,
+  parsePrayerTime,
+} from "@/lib/prayer";
 
 export const LOCAL_PREF_KEY = "sobat-quran-prayer-pref";
-const PRAYERS = [
-  ["Subuh", "subuh"],
-  ["Dzuhur", "dzuhur"],
-  ["Ashar", "ashar"],
-  ["Maghrib", "maghrib"],
-  ["Isya", "isya"],
-] as const;
 
 type PrayerDay = NonNullable<PrayerScheduleData["jadwal"]>[number];
-type Timezone = "Asia/Jakarta" | "Asia/Makassar" | "Asia/Jayapura";
 type CalendarDay = { date: string; day: PrayerDay };
 type ScheduleResult = {
   key: string;
@@ -34,55 +33,35 @@ export interface PrayerPrefState {
   reminderMinutes: number;
 }
 
-// Modern Indonesian civil time uses fixed offsets (WIB/WITA/WIT).
-function getTimezoneForProvinsi(provinsi: string): Timezone {
-  if (/papua|maluku/i.test(provinsi)) return "Asia/Jayapura";
-  if (/bali|nusa tenggara|sulawesi|gorontalo|kalimantan\s+(selatan|timur|utara)/i.test(provinsi)) {
-    return "Asia/Makassar";
-  }
-  return "Asia/Jakarta";
-}
+type NextPrayer = {
+  name: string;
+  time: string;
+  timestamp: number;
+  remainingSeconds: number;
+};
 
-function timezoneOffset(zone: Timezone): number {
-  if (zone === "Asia/Jayapura") return 9;
-  if (zone === "Asia/Makassar") return 8;
-  return 7;
-}
-
-// Convert a real epoch timestamp to the calendar date in the selected zone.
-function localDate(now: number, zone: Timezone): string {
-  return new Date(now + timezoneOffset(zone) * 3600000)
-    .toISOString()
-    .slice(0, 10);
-}
-
-function nextDate(date: string): string {
-  return new Date(Date.parse(date + "T00:00:00Z") + 86400000)
-    .toISOString()
-    .slice(0, 10);
-}
-
-function prayerTimestamp(date: string, time: unknown, zone: Timezone): number {
-  if (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-    return Number.NaN;
-  }
-  const offset = String(timezoneOffset(zone)).padStart(2, "0");
-  return Date.parse(date + "T" + time + ":00+" + offset + ":00");
-}
-
-function getNextPrayer(days: CalendarDay[], today: string, now: number, zone: Timezone) {
-  let result: { name: string; time: string; timestamp: number; remainingSeconds: number } | null = null;
+// Waktu salat berikutnya. Pakai parsePrayerTime bersama (Intl tz, bukan
+// offset hardcoded). `now` diberikan supaya pure + mudah di-test.
+function getNextPrayer(
+  days: CalendarDay[],
+  today: string,
+  now: number,
+  zone: string
+): NextPrayer | null {
+  let result: NextPrayer | null = null;
   const currentSecond = Math.floor(now / 1000) * 1000;
+  const tomorrow = getTomorrowDate(today);
   for (const entry of days) {
-    if (entry.date !== today && entry.date !== nextDate(today)) continue;
-    for (const [name, field] of PRAYERS) {
+    if (entry.date !== today && entry.date !== tomorrow) continue;
+    for (const { name, field } of FIVE_PRAYER_FIELDS) {
       const time = entry.day[field];
-      const timestamp = prayerTimestamp(entry.date, time, zone);
+      if (typeof time !== "string") continue;
+      const timestamp = parsePrayerTime(entry.date, time, zone).getTime();
       if (!Number.isFinite(timestamp) || timestamp < currentSecond) continue;
       if (!result || timestamp < result.timestamp) {
         result = {
           name,
-          time: String(time),
+          time,
           timestamp,
           remainingSeconds: Math.max(0, Math.ceil((timestamp - now) / 1000)),
         };
@@ -90,13 +69,6 @@ function getNextPrayer(days: CalendarDay[], today: string, now: number, zone: Ti
     }
   }
   return result;
-}
-
-function formatCountdown(seconds: number): string {
-  const value = Math.max(0, Math.ceil(seconds));
-  return [Math.floor(value / 3600), Math.floor((value % 3600) / 60), value % 60]
-    .map((part) => String(part).padStart(2, "0"))
-    .join(":");
 }
 
 // Start with a stable null value during render/prerender. The real clock is
@@ -240,15 +212,19 @@ export function PrayerReminderWidget({
     prefOverride ?? (isAuthenticated ? initialPref : guestPref ?? initialPref);
   const provinsi = source?.provinsi || "DKI Jakarta";
   const kabkota = source?.kabkota || "Kota Jakarta";
-  const zonaWaktu = getTimezoneForProvinsi(provinsi);
+  // `zonaWaktu` tersimpan dipakai; jika kosong diturunkan dari provinsi.
+  const zonaWaktu =
+    (typeof source?.zonaWaktu === "string" && source.zonaWaktu) ||
+    getTimezoneForProvinsi(provinsi);
   const requestedReminder = source?.reminderMinutes;
-  const reminderMinutes = typeof requestedReminder === "number" && Number.isFinite(requestedReminder)
-    ? Math.max(0, requestedReminder)
-    : 30;
+  const reminderMinutes =
+    typeof requestedReminder === "number" && Number.isFinite(requestedReminder)
+      ? Math.max(0, requestedReminder)
+      : DEFAULT_REMINDER_MINUTES;
 
-  const today = now === null ? "" : localDate(now, zonaWaktu);
+  const today = now === null ? "" : getDateKey(new Date(now), zonaWaktu);
   const month = today.slice(0, 7);
-  const tomorrowMonth = today ? nextDate(today).slice(0, 7) : "";
+  const tomorrowMonth = today ? getTomorrowDate(today).slice(0, 7) : "";
   const followingMonth = tomorrowMonth !== month ? tomorrowMonth : "";
   const ready = now !== null && (isAuthenticated || guestPref !== undefined);
   const requestKey = JSON.stringify([provinsi, kabkota, month, followingMonth, retry]);
@@ -336,19 +312,37 @@ export function PrayerReminderWidget({
   // the same current timestamp on every tick, so they never become stale.
   const loading = !ready || result?.key !== requestKey;
   const current = loading ? null : result;
-  const todaySchedule = current?.days.find((entry) => entry.date === today)?.day;
-  const fivePrayers = todaySchedule
-    ? PRAYERS.map(([name, field]) => ({ name, time: todaySchedule[field] || "-" }))
-    : [];
-  const nextPrayerInfo = current && now !== null && todaySchedule
-    ? getNextPrayer(current.days, today, now, zonaWaktu)
-    : null;
+  const days = current?.days;
+  const todaySchedule = useMemo(
+    () => days?.find((entry) => entry.date === today)?.day,
+    [days, today]
+  );
+  const fivePrayers = useMemo(
+    () =>
+      todaySchedule
+        ? FIVE_PRAYER_FIELDS.map(({ name, field }) => ({
+            name,
+            time: todaySchedule[field] || "-",
+          }))
+        : [],
+    [todaySchedule]
+  );
+  const nextPrayerInfo = useMemo(
+    () =>
+      days && now !== null && todaySchedule
+        ? getNextPrayer(days, today, now, zonaWaktu)
+        : null,
+    [days, today, now, zonaWaktu, todaySchedule]
+  );
   const error = current?.error || (!todaySchedule
     ? "Data jadwal hari ini belum tersedia."
     : !nextPrayerInfo
       ? current?.nextMonthError || "Jadwal salat berikutnya belum tersedia."
       : null);
-  const pref = { provinsi, kabkota, reminderMinutes };
+  const pref = useMemo(
+    () => ({ provinsi, kabkota, reminderMinutes }),
+    [provinsi, kabkota, reminderMinutes]
+  );
 
   if (loading) {
     return (
