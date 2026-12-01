@@ -203,8 +203,8 @@
     </section>
     </div>
 
-    {/* Academy Coming Soon Notice (tanpa statistik/XP palsu) */}
-    <section className="rounded-2xl border border-dashed border-border bg-muted/30 p-5 flex items-center justify-between gap-4">
+    {/* Quran Academy — active link (Day 2) */}
+    <section className="rounded-2xl border border-border bg-card p-5 flex flex-wrap items-center justify-between gap-4">
     <div className="flex items-center gap-3.5">
       <div className="rounded-xl bg-amber-100 p-2.5 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
         <GraduationCap className="h-5 w-5" />
@@ -212,14 +212,18 @@
       <div>
         <h2 className="text-sm font-bold">Quran Academy</h2>
         <p className="text-xs text-muted-foreground">
-          Belajar Hijaiyah, Makharijul Huruf, dan Tajwid bertahap akan
-          hadir pada tahap pengembangan berikutnya.
+          Belajar Hijaiyah, Makharijul Huruf, dan Tajwid bertahap. Lihat
+          learning path 8 level dan progresmu.
         </p>
       </div>
     </div>
-    <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-      Segera hadir
-    </span>
+    <Link
+      href="/academy"
+      className="shrink-0 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 transition"
+    >
+      Buka Quran Academy
+      <ArrowRight className="h-4 w-4" />
+    </Link>
     </section>
 
     <InstallPwaCard />

@@ -167,13 +167,13 @@ export default function LandingPage() {
                       Countdown real-time per kota
                     </p>
                   </Link>
-                  <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-4">
-                    <GraduationCap className="h-5 w-5 text-slate-400 mb-2" />
-                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+                  <div className="rounded-2xl border border-border bg-muted/50 p-4 hover:bg-muted transition">
+                    <GraduationCap className="h-5 w-5 text-amber-500 mb-2" />
+                    <p className="text-sm font-semibold">
                       Quran Academy
                     </p>
-                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium mt-0.5">
-                      Segera hadir
+                    <p className="text-xs mt-1 text-muted-foreground ">
+                      Pembelajaran Al-Qur'an interaktif
                     </p>
                   </div>
                 </div>

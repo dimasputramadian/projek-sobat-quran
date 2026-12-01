@@ -13,6 +13,7 @@ import {
   Settings,
   Sun,
 } from "lucide-react";
+
 import { SobatQuranLogo } from "@/components/brand/Logo";
 import { AvatarSvg } from "@/components/brand/Avatars";
 import { useTheme } from "@/components/theme/ThemeProvider";
@@ -33,10 +34,36 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", label: "Beranda", icon: Home, matchPrefix: "/dashboard" },
-  { href: "/quran", label: "Al-Qur'an", icon: BookOpen, matchPrefix: "/quran" },
-  { href: "/prayer", label: "Jadwal Salat", icon: Clock, matchPrefix: "/prayer" },
-  { href: "/settings", label: "Profil", icon: Settings, matchPrefix: "/settings" },
+  {
+    href: "/dashboard",
+    label: "Beranda",
+    icon: Home,
+    matchPrefix: "/dashboard",
+  },
+  {
+    href: "/quran",
+    label: "Al-Qur'an",
+    icon: BookOpen,
+    matchPrefix: "/quran",
+  },
+  {
+    href: "/prayer",
+    label: "Jadwal Salat",
+    icon: Clock,
+    matchPrefix: "/prayer",
+  },
+  {
+    href: "/academy",
+    label: "Academy",
+    icon: GraduationCap,
+    matchPrefix: "/academy",
+  },
+  {
+    href: "/settings",
+    label: "Profil",
+    icon: Settings,
+    matchPrefix: "/settings",
+  },
 ];
 
 export function AppShell({
@@ -51,8 +78,12 @@ export function AppShell({
 
   const isActive = (item: NavItem) => {
     if (item.matchPrefix) {
-      return pathname === item.href || pathname.startsWith(`${item.matchPrefix}/`);
+      return (
+        pathname === item.href ||
+        pathname.startsWith(`${item.matchPrefix}/`)
+      );
     }
+
     return pathname === item.href;
   };
 
@@ -62,10 +93,12 @@ export function AppShell({
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-border bg-card px-4 py-6">
         <Link href="/" className="flex items-center gap-3 px-2 mb-8">
           <SobatQuranLogo className="h-9 w-9 shrink-0" />
+
           <div>
             <span className="block text-base font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
               Sobat Quran
             </span>
+
             <span className="block text-[11px] text-muted-foreground">
               Teman Ibadah Harian
             </span>
@@ -76,6 +109,7 @@ export function AppShell({
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item);
+
             return (
               <Link
                 key={item.href}
@@ -91,20 +125,6 @@ export function AppShell({
               </Link>
             );
           })}
-
-          {/* Academy placeholder - Hari 2 */}
-          <div
-            className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-400 dark:text-slate-500 cursor-not-allowed select-none"
-            aria-disabled="true"
-          >
-            <span className="flex items-center gap-3">
-              <GraduationCap className="h-4.5 w-4.5 shrink-0" />
-              <span>Academy</span>
-            </span>
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-              Segera hadir
-            </span>
-          </div>
         </nav>
 
         <div className="mt-auto space-y-3 pt-4 border-t border-border">
@@ -114,14 +134,17 @@ export function AppShell({
             className="flex w-full items-center justify-between rounded-xl border border-border px-3.5 py-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition"
           >
             <span>Mode Tampilan</span>
+
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               {theme === "dark" ? (
                 <>
-                  <Moon className="h-3.5 w-3.5 text-amber-400" /> Gelap
+                  <Moon className="h-3.5 w-3.5 text-amber-400" />
+                  Gelap
                 </>
               ) : (
                 <>
-                  <Sun className="h-3.5 w-3.5 text-amber-500" /> Terang
+                  <Sun className="h-3.5 w-3.5 text-amber-500" />
+                  Terang
                 </>
               )}
             </span>
@@ -132,11 +155,16 @@ export function AppShell({
               href="/settings"
               className="flex items-center gap-3 rounded-xl bg-muted/60 p-2.5 hover:bg-muted transition"
             >
-              <AvatarSvg avatarId={user.avatarId} className="h-9 w-9 shrink-0" />
+              <AvatarSvg
+                avatarId={user.avatarId}
+                className="h-9 w-9 shrink-0"
+              />
+
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-foreground">
                   {user.fullName || "Sobat Quran"}
                 </p>
+
                 <p className="truncate text-[11px] text-muted-foreground">
                   {user.email}
                 </p>
@@ -160,6 +188,7 @@ export function AppShell({
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-card/90 backdrop-blur px-4 py-3 md:hidden">
           <Link href="/" className="flex items-center gap-2.5">
             <SobatQuranLogo className="h-8 w-8 shrink-0" />
+
             <span className="text-base font-bold text-emerald-700 dark:text-emerald-400">
               Sobat Quran
             </span>
@@ -181,7 +210,10 @@ export function AppShell({
 
             {user ? (
               <Link href="/settings" aria-label="Profil">
-                <AvatarSvg avatarId={user.avatarId} className="h-8 w-8" />
+                <AvatarSvg
+                  avatarId={user.avatarId}
+                  className="h-8 w-8"
+                />
               </Link>
             ) : (
               <Link
@@ -208,6 +240,7 @@ export function AppShell({
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item);
+
             return (
               <Link
                 key={item.href}
@@ -215,25 +248,21 @@ export function AppShell({
                 className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${
                   active
                     ? "text-emerald-700 dark:text-emerald-400 font-semibold"
-                    : "text-muted-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <Icon className="h-5 w-5" />
-                <span className="truncate max-w-full px-1">{item.label}</span>
+
+                <span className="truncate max-w-full px-1">
+                  {item.label}
+                </span>
               </Link>
             );
           })}
-          <div
-            className="flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-slate-400 dark:text-slate-500 select-none"
-            aria-disabled="true"
-          >
-            <GraduationCap className="h-5 w-5" />
-            <span>Segera</span>
-          </div>
         </div>
       </nav>
 
-      {/* Hanya user login yang melihat renungan; halaman auth/landing tidak pakai AppShell. */}
+      {/* Hanya user login yang melihat renungan */}
       {user ? <RenunganSejenakModal /> : null}
     </div>
   );
