@@ -64,19 +64,16 @@ export async function PATCH(request: Request) {
       : null;
 
   // Catatan keamanan: field `role` sengaja tidak pernah dikirim/diubah dari endpoint ini
-  const { data, error } = await supabase
-    .from("profiles")
-    .upsert(
-      {
-        id: user.id,
-        full_name: parsed.data.full_name,
-        username: usernameValue,
-        avatar_id: parsed.data.avatar_id,
-      },
-      { onConflict: "id" }
-    )
-    .select()
-    .single();
+ const { data, error } = await supabase
+  .from("profiles")
+  .update({
+    full_name: parsed.data.full_name,
+    username: usernameValue,
+    avatar_id: parsed.data.avatar_id,
+  })
+  .eq("id", user.id)
+  .select()
+  .single();
 
   if (error) {
     const isDuplicate = error.code === "23505";
