@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getQuizLockStatus, isLevelUnlocked } from "@/lib/academy-server";
+import { getQuizLockStatus, getQuizScoreSummary, isLevelUnlocked } from "@/lib/academy-server";
 
 // GET /api/academy/levels/[levelId]/quiz
 // Member-safe quiz metadata + lock state. Never returns the answer key.
@@ -70,6 +70,15 @@ export async function GET(
   const hasQuiz = Boolean(quiz) && questionCount > 0;
   const canStart = Boolean(hasQuiz && levelUnlocked && lock.allRequiredComplete);
 
+  // Latest/best score from the user's own submitted attempts (no answer key).
+  // Passing score read from DB (`quizzes.passing_score`); never hardcoded.
+  const scoreSummary = quiz
+    ? await getQuizScoreSummary(supabase, user.id, {
+        quizIds: [quiz.id],
+        passingScore: quiz.passing_score ?? null,
+      })
+    : null;
+
   return NextResponse.json({
     levelId: level.id,
     levelPosition: level.position,
@@ -87,5 +96,14 @@ export async function GET(
     requiredCompleted: lock.requiredCompleted,
     remaining: lock.remaining,
     canStart,
+    // ---- Score visibility (existing attempts; no answer key) ----
+    hasAttempts: scoreSummary?.hasAttempts ?? false,
+    attemptCount: scoreSummary?.attemptCount ?? 0,
+    latestScore: scoreSummary?.latestScore ?? null,
+    bestScore: scoreSummary?.bestScore ?? null,
+    latestSubmittedAt: scoreSummary?.latestSubmittedAt ?? null,
+    passed: scoreSummary?.passed ?? false,
+    // Summary object (same data, convenient shape)
+    scoreSummary,
   });
 }

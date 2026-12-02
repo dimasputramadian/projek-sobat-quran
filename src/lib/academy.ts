@@ -83,6 +83,7 @@ function normalizeLevel(level: AcademyLevel): AcademyLevel {
           .sort((a, b) => a.position - b.position)
       : [],
     progressSummary: level.progressSummary,
+    quizSummary: level.quizSummary ?? null,
   };
 }
 

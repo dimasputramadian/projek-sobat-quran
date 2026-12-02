@@ -16,8 +16,10 @@ import {
 } from "lucide-react";
 
 import { AcademyApiError, fetchAcademyLevels, fetchAcademyProgress } from "@/lib/academy";
-import type { AcademyLevel } from "@/types/academy";
+import type { AcademyAttemptReview, AcademyLevel, AcademyQuizScoreSummary } from "@/types/academy";
 import { CelebrationModal } from "@/components/academy/CelebrationModal";
+import { EvaluationReview } from "@/components/academy/EvaluationReview";
+import { QuizScoreSummary } from "@/components/academy/QuizScoreSummary";
 
 // ---------------------------------------------------------------------------
 // Reusable, data-driven quiz flow for any published academy level.
@@ -52,6 +54,14 @@ interface QuizMeta {
   requiredCompleted: number;
   remaining: number;
   canStart: boolean;
+  // ---- Score visibility (own submitted attempts; no answer key) ----
+  hasAttempts?: boolean;
+  attemptCount?: number;
+  latestScore?: number | null;
+  bestScore?: number | null;
+  latestSubmittedAt?: string | null;
+  passed?: boolean;
+  scoreSummary?: AcademyQuizScoreSummary | null;
 }
 
 interface SubmitResult {
@@ -63,6 +73,12 @@ interface SubmitResult {
   totalQuestions: number;
   correctAnswers: number;
   levelCompleted: boolean;
+  // ---- Score visibility ----
+  latestScore?: number | null;
+  bestScore?: number | null;
+  attemptCount?: number;
+  attemptId?: string;
+  reviewAvailable?: boolean;
 }
 
 type Phase = "loading" | "error" | "locked" | "ready" | "taking" | "submitting" | "result";
@@ -103,6 +119,12 @@ export function LevelQuiz({ levelId }: { levelId: string }) {
     subMessage?: string;
     scoreLine?: string;
   }>(null);
+
+  // ------------------------------------------------ evaluation / review mode
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [review, setReview] = useState<AcademyAttemptReview | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState("");
 
   // ---------------------------------------------------------------- load
   const load = useCallback(async () => {
@@ -203,20 +225,26 @@ export function LevelQuiz({ levelId }: { levelId: string }) {
 
       setResult(res);
       setPhase("result");
+      // reset review for the NEW submitted attempt
+      setReviewOpen(false);
+      setReview(null);
+      setReviewError("");
 
-      // refresh Academy progress + unlock state (frontend reflects backend truth)
+      // refresh Academy progress + unlock state + score visibility (backend truth)
       try {
-        const [levelList] = await Promise.all([
+        const [levelList, quizMeta] = await Promise.all([
           fetchAcademyLevels(),
+          apiJson<QuizMeta>(`/api/academy/levels/${encodeURIComponent(levelId)}/quiz`).catch(() => null),
           fetchAcademyProgress().catch(() => null),
         ]);
         setLevels(levelList);
+        if (quizMeta) setMeta(quizMeta);
       } catch {
         // ignore; display still uses last known + result
       }
 
-      // celebration ONLY after a successful action (not on refresh)
-      if (res.passed && res.levelCompleted && !res.alreadySubmitted) {
+      // celebration ONLY after a successful action (not on refresh); retake allowed
+      if (res.passed && !res.alreadySubmitted) {
         setCelebration({
           title: "Alhamdulillah! 🎉",
           message: `Kamu telah menyelesaikan Level ${levelPosition} — ${levelTitle}.`,
@@ -231,15 +259,42 @@ export function LevelQuiz({ levelId }: { levelId: string }) {
       setErrorMessage(message);
       setPhase("taking");
     }
-  }, [attemptId, questions, answers, levelPosition, levelTitle, nextLevel]);
+  }, [attemptId, questions, answers, levelPosition, levelTitle, nextLevel, levelId]);
 
+  // ---- Ulangi Kuis: start a BRAND-NEW attempt; never overwrite previous ----
   const retryQuiz = useCallback(() => {
     setResult(null);
     setAnswers({});
     setIndex(0);
     setAttemptId(null);
+    setReviewOpen(false);
+    setReview(null);
+    setReviewError("");
     void startQuiz();
   }, [startQuiz]);
+
+  // ---- Lihat Evaluasi: review owned, submitted attempt (backend truth) ----
+  const openReview = useCallback(async () => {
+    setReviewOpen(true);
+    setReviewLoading(true);
+    setReviewError("");
+    const targetAttempt = attemptId;
+    if (!targetAttempt) {
+      setReviewLoading(false);
+      setReviewError("Attempt tidak ditemukan.");
+      return;
+    }
+    try {
+      const data = await apiJson<AcademyAttemptReview>(
+        `/api/academy/attempts/${encodeURIComponent(targetAttempt)}/review`
+      );
+      setReview(data);
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : "Gagal memuat evaluasi.");
+    } finally {
+      setReviewLoading(false);
+    }
+  }, [attemptId]);
 
   // -------------------------------------------------------------- render
   if (phase === "loading") {
@@ -329,6 +384,11 @@ export function LevelQuiz({ levelId }: { levelId: string }) {
                   {meta.passingScore != null ? ` · Nilai lulus ${meta.passingScore}/100` : ""}
                 </p>
               ) : null}
+              {meta?.hasQuiz ? (
+                <div className="mt-2 rounded-xl border border-border bg-muted/30 p-3">
+                  <QuizScoreSummary summary={metaScoreSummary(meta)} />
+                </div>
+              ) : null}
               <div className="pt-1">
                 <Link href={`/academy`} className={SECONDARY_BTN}>
                   <ArrowLeft className="h-4 w-4" /> Kembali ke materi
@@ -356,12 +416,18 @@ export function LevelQuiz({ levelId }: { levelId: string }) {
             {meta?.questionCount ?? 0} soal
             {meta?.passingScore != null ? ` · Nilai lulus ${meta.passingScore}/100` : ""}
           </p>
+
+          {/* Score visibility before start / retake */}
+          <div className="mt-3 rounded-xl border border-border bg-muted/30 p-3">
+            <QuizScoreSummary summary={metaScoreSummary(meta)} />
+          </div>
+
           {errorMessage ? (
             <p className="mt-3 text-sm text-red-600 dark:text-red-400">{errorMessage}</p>
           ) : null}
           <button type="button" onClick={() => void startQuiz()} className={`${PRIMARY_BTN} mt-4`}>
             <GraduationCap className="h-4 w-4" aria-hidden="true" />
-            Mulai Kuis
+            {metaScoreSummary(meta)?.hasAttempts ? "Ulangi Kuis" : "Mulai Kuis"}
           </button>
         </section>
       </div>
@@ -403,45 +469,63 @@ export function LevelQuiz({ levelId }: { levelId: string }) {
               {passed ? <CheckCircle2 className="h-4 w-4" /> : null}
               {passed ? "Lulus" : "Belum lulus"}
             </p>
+
+            {/* Score visibility on result: Nilai terakhir + Nilai terbaik */}
+            <div className="mx-auto mt-4 max-w-md rounded-xl border border-border bg-muted/30 p-3 text-left">
+              <QuizScoreSummary
+                summary={resultScoreSummary(result, meta)}
+                showStatus={false}
+              />
+            </div>
           </div>
 
-          {passed ? (
-            <div className="mt-5 space-y-3 text-center">
-              <p className="text-sm text-muted-foreground">
-                {result.levelCompleted
+          {/* Required actions: Lihat Evaluasi + Ulangi Kuis (retake allowed even when passed) */}
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <button
+              type="button"
+              onClick={() => void openReview()}
+              className={PRIMARY_BTN}
+              aria-expanded={reviewOpen}
+            >
+              Lihat Evaluasi
+            </button>
+            <button type="button" onClick={retryQuiz} className={SECONDARY_BTN}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Ulangi Kuis
+            </button>
+          </div>
+
+          {/* Secondary context + navigation */}
+          <div className="mt-4 space-y-3 text-center">
+            <p className="text-sm text-muted-foreground">
+              {passed
+                ? result.levelCompleted
                   ? nextLevel
                     ? "Level berikutnya telah terbuka. Semoga Allah mudahkan langkah belajarmu."
                     : "Semoga Allah mudahkan langkah belajarmu."
-                  : null}
-              </p>
-              <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-                <Link href="/academy" className={PRIMARY_BTN}>
-                  Kembali ke Academy <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  : null
+                : "Belum lulus. Kamu bisa mengulang kuis untuk mencoba lagi."}
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+              <Link href="/academy" className={SECONDARY_BTN}>
+                Kembali ke Academy <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              {nextLevel ? (
+                <Link href="/academy" className={SECONDARY_BTN}>
+                  Level berikutnya
                 </Link>
-                {nextLevel ? (
-                  <Link href="/academy" className={SECONDARY_BTN}>
-                    Level berikutnya
-                  </Link>
-                ) : null}
-              </div>
+              ) : null}
+              <Link href="/academy" className={SECONDARY_BTN}>
+                Tinjau materi
+              </Link>
             </div>
-          ) : (
-            <div className="mt-5 space-y-3 text-center">
-              <p className="text-sm text-muted-foreground">
-                Belum lulus. Level berikutnya masih terkunci. Kamu bisa mengulang kuis.
-              </p>
-              <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-                <button type="button" onClick={retryQuiz} className={PRIMARY_BTN}>
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  Ulangi Kuis
-                </button>
-                <Link href={`/academy`} className={SECONDARY_BTN}>
-                  Tinjau materi
-                </Link>
-              </div>
-            </div>
-          )}
+          </div>
         </section>
+
+        {/* EVALUATION / REVIEW MODE — result + evaluation stay visible after modal closes */}
+        {reviewOpen ? (
+          <EvaluationReview review={review} loading={reviewLoading} error={reviewError} />
+        ) : null}
 
         {/* celebration — shown once, only after a successful action */}
         <CelebrationModal
@@ -569,6 +653,49 @@ export function LevelQuiz({ levelId }: { levelId: string }) {
 
     </div>
   );
+}
+
+// Build a score-summary view from a submitted result + backend meta (no key).
+function resultScoreSummary(
+  result: SubmitResult,
+  meta: QuizMeta | null
+): AcademyQuizScoreSummary {
+  const passingScore = result.passingScore ?? meta?.passingScore ?? null;
+  // Nilai terakhir = this just-submitted attempt; Nilai terbaik = backend max.
+  const latestScore = result.latestScore ?? result.score;
+  const bestScore = result.bestScore ?? Math.max(result.score, meta?.bestScore ?? result.score);
+  const passed = bestScore != null && passingScore != null ? bestScore >= passingScore : result.passed;
+  return {
+    hasQuiz: true,
+    quizId: meta?.quizId ?? null,
+    passingScore,
+    attemptCount: result.attemptCount ?? (meta?.attemptCount ?? 0),
+    hasAttempts: true,
+    latestScore,
+    bestScore,
+    latestSubmittedAt: meta?.latestSubmittedAt ?? null,
+    passed,
+    statusLabel: passed ? "Lulus" : "Belum lulus",
+  };
+}
+
+// Build a score-summary view from backend quiz meta (no answer key).
+function metaScoreSummary(meta: QuizMeta | null): AcademyQuizScoreSummary | null {
+  if (!meta) return null;
+  if (meta.scoreSummary) return meta.scoreSummary;
+  const hasAttempts = Boolean(meta.hasAttempts);
+  return {
+    hasQuiz: meta.hasQuiz,
+    quizId: meta.quizId,
+    passingScore: meta.passingScore,
+    attemptCount: meta.attemptCount ?? 0,
+    hasAttempts,
+    latestScore: meta.latestScore ?? null,
+    bestScore: meta.bestScore ?? null,
+    latestSubmittedAt: meta.latestSubmittedAt ?? null,
+    passed: Boolean(meta.passed),
+    statusLabel: !hasAttempts ? "Belum dikerjakan" : meta.passed ? "Lulus" : "Belum lulus",
+  };
 }
 
 function BackToLevel() {

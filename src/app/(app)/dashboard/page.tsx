@@ -219,7 +219,7 @@
     </div>
     <Link
       href="/academy"
-      className="shrink-0 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 transition"
+      className="shrink-0 w-full justify-center inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 transition"
     >
       Buka Quran Academy
       <ArrowRight className="h-4 w-4" />

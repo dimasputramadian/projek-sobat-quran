@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getQuizLockStatus } from "@/lib/academy-server";
+import { shuffleOptionsDeterministic } from "@/lib/quiz-shuffle";
 import { z } from "zod";
 
 const createAttemptSchema = z.object({
@@ -129,16 +130,28 @@ export async function POST(
   interface QuestionOption { id: string; option_text: string }
   interface QuestionRow { id: string; position: number; prompt: string; quiz_options?: QuestionOption[] | null }
 
-  const formattedQuestions = (questions as QuestionRow[] | []).map((q: QuestionRow) => ({
-    id: q.id,
-    position: q.position,
-    prompt: q.prompt,
-    options: q.quiz_options?.map((opt: QuestionOption) => ({
-      id: opt.id,
-      option_text: opt.option_text,
-      // is_correct intentionally omitted; server scores on submit.
-    })) || [],
-  }));
+  // Generic deterministic answer-option shuffle (DISPLAY ORDER ONLY).
+  // Seed = quiz attempt + question. `is_correct` is NOT read/emitted; grading
+  // remains server-side by `option_id`. Question order is NOT shuffled.
+  // Source order normalized inside shuffleOptionsDeterministic (sorted by id).
+  const attemptSeed = attemptId as string;
+  const formattedQuestions = (questions as QuestionRow[] | []).map((q: QuestionRow) => {
+    const rawOptions: QuestionOption[] = q.quiz_options ?? [];
+    const options = shuffleOptionsDeterministic(
+      rawOptions.map((opt: QuestionOption) => ({
+        id: opt.id,
+        option_text: opt.option_text,
+        // is_correct intentionally omitted; server scores on submit.
+      })),
+      `${attemptSeed}:${q.id}`
+    );
+    return {
+      id: q.id,
+      position: q.position,
+      prompt: q.prompt,
+      options,
+    };
+  });
 
   return NextResponse.json({
     attemptId: attemptId as string,

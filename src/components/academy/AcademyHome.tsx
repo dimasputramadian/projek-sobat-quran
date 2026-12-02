@@ -27,6 +27,7 @@ import {
   fetchAcademyProgress,
 } from "@/lib/academy";
 import type { AcademyProgress, LearningPathLevel } from "@/types/academy";
+import { QuizScoreSummary } from "@/components/academy/QuizScoreSummary";
 
 type LoadState = "loading" | "ready" | "empty" | "error";
 
@@ -382,6 +383,11 @@ function LevelCard({
             {totalRequired > 0 ? ` · ${totalRequired} wajib` : ""}
             {publishedLessons.length === 0 ? " · materi belum tersedia" : ""}
           </p>
+
+          {/* Quiz score visibility: Nilai terakhir + Nilai terbaik (backend truth) */}
+          <div className="mt-2 rounded-lg border border-border bg-muted/30 p-2.5">
+            <QuizScoreSummary summary={level.quizSummary ?? null} compact />
+          </div>
         </div>
       </div>
 

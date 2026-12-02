@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getQuizLockStatus } from "@/lib/academy-server";
+import { getQuizLockStatus, getQuizScoreSummary } from "@/lib/academy-server";
 import { z } from "zod";
 
 const submitAttemptSchema = z.object({
@@ -122,15 +122,63 @@ export async function POST(
     levelCompleted?: boolean;
   };
 
+  // Reconcile progression server-side for THIS user + quiz's level. `submit_quiz_attempt`
+  // calls `academy_try_complete_level` on fresh submit; its `alreadySubmitted` replay
+  // returns early, and pre-existing data may lack persisted `user_level_progress`.
+  // `academy_reconcile_level` RE-RUNS the SAME `academy_try_complete_level` (single
+  // source of truth; monotonic; no 2nd formula; no access weakening). Not frontend-only.
+  // `quiz` is loaded above. `submit_quiz_attempt` returns no error here.
+  const reconcileLevelId = quiz?.level_id ?? null;
+  if (reconcileLevelId) {
+    await supabase.rpc("academy_reconcile_level", { p_level_id: reconcileLevelId });
+  }
+
+  // Backend-truth level completion after reconciliation (no UI inference).
+  let levelCompleted = result.levelCompleted ?? false;
+  if (reconcileLevelId) {
+    const { data: lp } = await supabase
+      .from("user_level_progress")
+      .select("completed_at")
+      .eq("user_id", user.id)
+      .eq("level_id", reconcileLevelId)
+      .maybeSingle();
+    levelCompleted = Boolean(lp?.completed_at);
+  }
+
+  // Score visibility: latest/best across this user's own submitted attempts.
+  // Passing score comes from DB (returned by server-side scoring); never hardcoded.
+  const passingScore = result.passingScore ?? 0;
+  let latestScore: number | null = result.score ?? null;
+  let bestScore: number | null = result.score ?? null;
+  let attemptCount = 1;
+  if (quiz) {
+    const summary = await getQuizScoreSummary(supabase, user.id, {
+      quizIds: [quiz.id],
+      passingScore,
+    });
+    if (summary.hasAttempts) {
+      latestScore = summary.latestScore;
+      bestScore = summary.bestScore;
+      attemptCount = summary.attemptCount;
+    }
+  }
+
   return NextResponse.json({
     success: true,
     alreadySubmitted: result.alreadySubmitted ?? false,
     score: result.score ?? 0,
-    passingScore: result.passingScore ?? 0,
+    passingScore,
     passed: result.passed ?? false,
     totalQuestions: result.totalQuestions ?? 0,
     correctAnswers: result.correctAnswers ?? 0,
     explanationAvailable: result.explanationAvailable ?? true,
-    levelCompleted: result.levelCompleted ?? false,
+    levelCompleted,
+    // ---- Score visibility (own submitted attempts; no answer key) ----
+    latestScore,
+    bestScore,
+    attemptCount,
+    // review is available for this owned, submitted attempt
+    attemptId,
+    reviewAvailable: true,
   });
 }

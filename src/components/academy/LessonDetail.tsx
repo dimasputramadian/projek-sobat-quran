@@ -7,9 +7,12 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  ClipboardCheck,
   GraduationCap,
   Loader2,
+  Lock,
   LogIn,
+  RotateCcw,
   Tag,
 } from "lucide-react";
 
@@ -19,7 +22,7 @@ import type { AcademyLevel, AcademyLessonSummary, AcademyLessonResponse } from "
 import { InlineText, LessonContent } from "@/components/academy/LessonContent";
 import { CelebrationModal } from "@/components/academy/CelebrationModal";
 
-type LoadState = "loading" | "ready" | "empty" | "error" | "guest";
+type LoadState = "loading" | "ready" | "empty" | "error" | "guest" | "locked";
 
 const PRIMARY_BTN =
   "inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-70";
@@ -39,6 +42,15 @@ export function LessonDetail({ lessonId }: { lessonId: string }) {
   const [isCompleted, setIsCompleted] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState("");
+  // Quiz unlock (from existing /api/academy/levels/[levelId]/quiz; backend truth)
+  const [quizUnlocked, setQuizUnlocked] = useState(false);
+  // Generic quiz shortcut state (server-backed; no client-only unlock; no answer key).
+  const [quizShortcut, setQuizShortcut] = useState<{
+    hasQuiz: boolean;
+    allRequiredComplete: boolean;
+    canStart: boolean;
+    quizPassed: boolean;
+  }>({ hasQuiz: false, allRequiredComplete: false, canStart: false, quizPassed: false });
   const [celebration, setCelebration] = useState<null | {
     variant: "lesson" | "materi" | "level";
     title: string;
@@ -79,6 +91,11 @@ export function LessonDetail({ lessonId }: { lessonId: string }) {
       setLevels(levelsResult.status === "fulfilled" ? levelsResult.value : []);
       setState("ready");
     } catch (err) {
+      // Locked level (published but not unlocked): backend 403, no content shown.
+      if (err instanceof AcademyApiError && err.status === 403) {
+        setState("locked");
+        return;
+      }
       // Not found / not published / draft level -> empty/not-found, not active materi.
       if (err instanceof AcademyApiError && err.status === 404) {
         setState("empty");
@@ -107,12 +124,71 @@ export function LessonDetail({ lessonId }: { lessonId: string }) {
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  const retry = useCallback(() => {
-    setState("loading");
-    setErrorMessage("");
-    setCompleteError("");
-    void load();
-  }, [load]);
+  // Load quiz unlock state for this level (existing quiz API; backend truth).
+const loadQuizMeta = useCallback(async (levelId: string) => {
+  try {
+    const res = await fetch(
+      `/api/academy/levels/${encodeURIComponent(levelId)}/quiz`,
+      {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      }
+    );
+
+    if (!res.ok) {
+      setQuizUnlocked(false);
+      setQuizShortcut({ hasQuiz: false, allRequiredComplete: false, canStart: false, quizPassed: false });
+      return;
+    }
+
+    const meta = (await res.json()) as {
+      canStart?: boolean;
+      hasQuiz?: boolean;
+      levelUnlocked?: boolean;
+      allRequiredComplete?: boolean;
+      passed?: boolean;
+      scoreSummary?: { passed?: boolean } | null;
+    };
+
+    const hasQuiz = Boolean(meta.hasQuiz);
+    const allRequiredComplete = Boolean(meta.allRequiredComplete);
+    const canStart = Boolean(
+      meta.canStart ??
+        (hasQuiz && Boolean(meta.levelUnlocked) && allRequiredComplete)
+    );
+    const quizPassed = Boolean(meta.passed ?? meta.scoreSummary?.passed);
+
+    const unlocked = canStart;
+    setQuizUnlocked(unlocked);
+    setQuizShortcut({ hasQuiz, allRequiredComplete, canStart, quizPassed });
+  } catch {
+    setQuizUnlocked(false);
+    setQuizShortcut({ hasQuiz: false, allRequiredComplete: false, canStart: false, quizPassed: false });
+  }
+}, []);
+
+const levelIdForQuiz = data?.lesson?.levelId ?? null;
+
+useEffect(() => {
+  const timer = window.setTimeout(() => {
+    if (!isAuthenticated || !levelIdForQuiz) {
+      setQuizUnlocked(false);
+      setQuizShortcut({ hasQuiz: false, allRequiredComplete: false, canStart: false, quizPassed: false });
+      return;
+    }
+
+    void loadQuizMeta(levelIdForQuiz);
+  }, 0);
+
+  return () => window.clearTimeout(timer);
+}, [isAuthenticated, levelIdForQuiz, loadQuizMeta]);
+
+const retry = useCallback(() => {
+  setState("loading");
+  setErrorMessage("");
+  setCompleteError("");
+  void load();
+}, [load]);
 
   const markComplete = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -146,6 +222,10 @@ export function LessonDetail({ lessonId }: { lessonId: string }) {
         // keep last known levels
       }
 
+      // refresh quiz unlock state (e.g. last required materi just completed)
+      const refreshLevelId = data?.lesson?.levelId;
+      if (refreshLevelId) void loadQuizMeta(refreshLevelId);
+
       // celebration ONLY after a successful action, not on refresh
       if (!body.alreadyCompleted) {
         const lessonNumber = body.lessonPosition ?? data?.lesson?.position ?? "";
@@ -164,7 +244,7 @@ export function LessonDetail({ lessonId }: { lessonId: string }) {
           setCelebration({
             variant: "lesson",
             title: "Alhamdulillah!",
-            message: `Materi ${lessonNumber} telah kamu selesai.`,
+            message: `Materi ${lessonNumber} telah kamu selesaikan.`,
           });
         }
       }
@@ -173,7 +253,7 @@ export function LessonDetail({ lessonId }: { lessonId: string }) {
     } finally {
       setCompleting(false);
     }
-  }, [isAuthenticated, lessonId, data]);
+  }, [isAuthenticated, lessonId, data, loadQuizMeta]);
 
   if (state === "loading") {
     return (
@@ -234,6 +314,30 @@ export function LessonDetail({ lessonId }: { lessonId: string }) {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (state === "locked") {
+    return (
+      <div className="space-y-4">
+        {breadcrumb}
+        <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-8 text-center">
+          <GraduationCap className="mx-auto h-8 w-8 text-muted-foreground" />
+          <h1 className="mt-3 text-base font-bold">Level terkunci</h1>
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+            Materi ini bagian dari level yang belum terbuka. Selesaikan level
+            sebelumnya termasuk kuisnya sesuai aturan Academy untuk membuka
+            materi ini. Kamu tetap bisa melihat bahwa level ini tersedia di
+            Academy, tetapi isi materi belum dapat diakses.
+          </p>
+          <Link
+            href="/academy"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+          >
+            <ArrowLeft className="h-4 w-4" /> Kembali ke Academy
+          </Link>
         </div>
       </div>
     );
@@ -371,6 +475,64 @@ export function LessonDetail({ lessonId }: { lessonId: string }) {
         </div>
       </header>
 
+      {/* Navigasi materi — DI ATAS materi. Sorted by lesson.position.
+          `← Materi sebelumnya | Materi X dari N | Materi selanjutnya →`
+          First: previous disabled. Last: next becomes quiz CTA if quiz unlocked. */}
+      <nav
+        aria-label="Navigasi materi atas"
+        className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
+      >
+        {prevLesson ? (
+          <Link
+            href={`/academy/lessons/${prevLesson.id}`}
+            className={`${SECONDARY_BTN} justify-start text-muted-foreground hover:text-foreground`}
+          >
+            <span aria-hidden="true">←</span> Materi sebelumnya
+          </Link>
+        ) : (
+          <span
+            aria-disabled="true"
+            className={`${SECONDARY_BTN} cursor-not-allowed justify-start opacity-50`}
+          >
+            <span aria-hidden="true">←</span> Materi sebelumnya
+          </span>
+        )}
+
+        <span className="text-center text-xs font-semibold text-muted-foreground sm:flex-1">
+          Materi {currentPosition} dari {totalCount}
+        </span>
+
+        {nextLesson ? (
+          <Link href={`/academy/lessons/${nextLesson.id}`} className={`${SECONDARY_BTN} justify-end`}>
+            Materi selanjutnya <span aria-hidden="true">→</span>
+          </Link>
+        ) : isLastLesson && quizUnlocked ? (
+          <Link
+            href={`/academy/levels/${lesson?.levelId}/quiz`}
+            className={`${PRIMARY_BTN} justify-end`}
+          >
+            <GraduationCap className="h-4 w-4" aria-hidden="true" />
+            Kerjakan Kuis <span aria-hidden="true">→</span>
+          </Link>
+        ) : (
+          <span aria-disabled="true" className={`${SECONDARY_BTN} cursor-not-allowed justify-end opacity-50`}>
+            Materi selanjutnya <span aria-hidden="true">→</span>
+          </span>
+        )}
+      </nav>
+
+      {/* Generic quiz shortcut (all levels; no hardcoded ids; no answer key).
+          Keeps Materi sebelumnya | Materi X dari Y | Materi selanjutnya above. */}
+      {isAuthenticated ? (
+        <QuizShortcut
+          levelId={lesson?.levelId ?? null}
+          hasQuiz={quizShortcut.hasQuiz}
+          allRequiredComplete={quizShortcut.allRequiredComplete}
+          canStart={quizShortcut.canStart}
+          quizPassed={quizShortcut.quizPassed}
+        />
+      ) : null}
+
       {/* Materi */}
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
         <h2 className="sr-only">Isi materi</h2>
@@ -481,5 +643,67 @@ export function LessonDetail({ lessonId }: { lessonId: string }) {
         onClose={() => setCelebration(null)}
       />
     </article>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Generic quiz shortcut. Reusable for ANY level (1-3 + future 4-8); no hardcoded
+// level/quiz/question IDs. `levelId` is `lesson.level_id` from backend.
+// Server-backed eligibility only (`/api/academy/levels/[levelId]/quiz`); no
+// client-only unlock rule; no `is_correct`/correct-option/answer-key exposure.
+// Business rules unchanged. Retakes always allowed (never disabled on passed).
+// ---------------------------------------------------------------------------
+function QuizShortcut({
+  levelId,
+  hasQuiz,
+  allRequiredComplete,
+  canStart,
+  quizPassed,
+}: {
+  levelId: string | null;
+  hasQuiz: boolean;
+  allRequiredComplete: boolean;
+  canStart: boolean;
+  quizPassed: boolean;
+}) {
+  const quizHref = levelId ? `/academy/levels/${encodeURIComponent(levelId)}/quiz` : null;
+  // Active only when the SERVER says quiz exists + level unlocked + all required
+  // published lessons completed. `allRequiredComplete` mirrors backend truth.
+  const active = Boolean(quizHref) && hasQuiz && allRequiredComplete && canStart;
+
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3"
+      aria-label="Kuis level"
+    >
+      {!active ? (
+        <>
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            title="Selesaikan semua materi wajib untuk membuka kuis."
+            className={`${SECONDARY_BTN} w-full cursor-not-allowed opacity-50 sm:w-auto`}
+          >
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            Kuis Level
+          </button>
+          <p className="w-full text-[11px] text-muted-foreground sm:w-auto">
+            Selesaikan semua materi wajib untuk membuka kuis.
+          </p>
+        </>
+      ) : quizPassed ? (
+        // Retake allowed; NOT disabled just because quiz is already passed.
+        <Link href={quizHref!} className={`${PRIMARY_BTN} w-full sm:w-auto`}>
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+          Ulangi Kuis 
+        </Link>
+      ) : (
+        <Link href={quizHref!} className={`${PRIMARY_BTN} w-full sm:w-auto`}>
+          <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+          Buka Kuis
+        </Link>
+      )}
+    </div>
   );
 }
