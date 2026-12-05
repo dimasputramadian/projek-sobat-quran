@@ -36,6 +36,8 @@
     email: ctx.user.email,
     fullName: ctx.profile?.full_name || "Sobat Quran",
     avatarId: ctx.profile?.avatar_id || "avatar-1",
+    // Role dari database (profiles.role), bukan localStorage/user_metadata.
+    role: ctx.profile?.role === "admin" ? "admin" : "member",
     }
     : null;
 

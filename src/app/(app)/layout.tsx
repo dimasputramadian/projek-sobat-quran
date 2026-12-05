@@ -30,6 +30,8 @@ async function ShellWithAuth({ children }: { children: React.ReactNode }) {
         email: shell.user.email,
         fullName: shell.profile?.full_name || "Sobat Quran",
         avatarId: shell.profile?.avatar_id || "avatar-1",
+        // Role dari database (profiles.role), bukan localStorage/user_metadata.
+        role: shell.profile?.role === "admin" ? "admin" : "member",
       }
     : null;
 

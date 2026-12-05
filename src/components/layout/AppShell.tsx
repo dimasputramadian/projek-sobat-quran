@@ -11,6 +11,7 @@ import {
   LogIn,
   Moon,
   Settings,
+  Shield,
   Sun,
 } from "lucide-react";
 
@@ -24,6 +25,7 @@ export interface ShellUser {
   email: string | null;
   fullName: string;
   avatarId: string;
+  role: "member" | "admin";
 }
 
 interface NavItem {
@@ -32,6 +34,14 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   matchPrefix?: string;
 }
+
+// Shortcut UI saja; akses /admin tetap dicek server-side via requireAdmin().
+const ADMIN_PANEL_ITEM: NavItem = {
+  href: "/admin",
+  label: "Admin Panel",
+  icon: Shield,
+  matchPrefix: "/admin",
+};
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -76,6 +86,10 @@ export function AppShell({
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
 
+  // Admin Panel hanya untuk profiles.role === "admin" (role dari database).
+  const navItems =
+    user?.role === "admin" ? [...NAV_ITEMS, ADMIN_PANEL_ITEM] : NAV_ITEMS;
+
   const isActive = (item: NavItem) => {
     if (item.matchPrefix) {
       return (
@@ -106,7 +120,7 @@ export function AppShell({
         </Link>
 
         <nav className="flex-1 space-y-1.5" aria-label="Navigasi Utama">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item);
 
@@ -236,8 +250,10 @@ export function AppShell({
         className="fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden pb-safe"
         aria-label="Navigasi Bawah"
       >
-        <div className="grid grid-cols-5 h-16">
-          {NAV_ITEMS.map((item) => {
+        <div
+          className={`grid h-16 ${navItems.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}
+        >
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item);
 

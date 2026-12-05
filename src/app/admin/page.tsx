@@ -1,6 +1,30 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
+
 import { requireAdmin } from "@/lib/admin-auth";
 import { createClient } from "@/lib/supabase/server";
+
+import RecentActivity from "@/components/admin/RecentActivity";
+import AdminDashboardSkeleton from "@/components/admin/AdminDashboardSkeleton";
+
+type RecentAttempt = {
+  id: string;
+  userName: string;
+  quizTitle: string;
+  score: number | null;
+  submittedAt: string | null;
+};
+
+type RecentProfile = {
+  id: string;
+  full_name: string | null;
+  username: string | null;
+};
+
+type RecentQuiz = {
+  id: string;
+  title: string | null;
+};
 
 export default function AdminDashboard() {
   return (
@@ -11,84 +35,125 @@ export default function AdminDashboard() {
 }
 
 async function AdminDashboardContent() {
+  // Next.js cacheComponents:
+  // tandai subtree ini sebagai request-time karena memakai auth + database.
+  await connection();
+
+  // Server-side authorization.
   await requireAdmin();
 
-  const supa = (await createClient()) as NonNullable<Awaited<ReturnType<typeof createClient>>>;
+  const supa = (await createClient()) as NonNullable<
+    Awaited<ReturnType<typeof createClient>>
+  >;
 
   if (!supa) {
-    return <p className="text-red-600">Supabase belum dikonfigurasi.</p>;
+    return (
+      <main className="mx-auto max-w-7xl p-4 md:p-6">
+        <p className="text-red-600">Supabase belum dikonfigurasi.</p>
+      </main>
+    );
   }
 
-  // Fetch profiles count
+  /*
+   * ============================================================
+   * Dashboard metrics
+   * ============================================================
+   */
+
   const { count: totalUsers, error: usersError } = await supa
     .from("profiles")
-    .select("*", { count: "exact", head: true });
+    .select("id", {
+      count: "exact",
+      head: true,
+    });
 
   if (usersError) {
     console.error("Error counting users:", usersError);
   }
 
-  // Fetch published levels
-  const {
-    data: publishedLevels,
-    error: levelsError,
-  } = await supa
+  const { data: publishedLevels, error: levelsError } = await supa
     .from("academy_levels")
     .select("id, status, position")
-    .eq("status", "published");
+    .eq("status", "published")
+    .order("position", { ascending: true });
 
   if (levelsError) {
-    console.error("Error fetching levels:", levelsError);
+    console.error("Error fetching published levels:", levelsError);
   }
 
-  // Count published levels
-  const publishedLevelCount = publishedLevels?.length || 0;
+  const publishedLevelCount = publishedLevels?.length ?? 0;
 
-  // Count total lessons for published levels
   let totalLessons = 0;
+
   if (publishedLevels && publishedLevels.length > 0) {
-    const levelIds = publishedLevels.map((l) => l.id);
+    const levelIds = publishedLevels.map((level) => level.id);
 
     const { count: lessonCount, error: lessonError } = await supa
       .from("academy_lessons")
-      .select("id", { count: "exact", head: true })
+      .select("id", {
+        count: "exact",
+        head: true,
+      })
       .in("level_id", levelIds);
 
     if (lessonError) {
       console.error("Error counting lessons:", lessonError);
     } else {
-      totalLessons = lessonCount || 0;
+      totalLessons = lessonCount ?? 0;
     }
   }
 
-  // Count quiz attempts
   const { count: attemptCount, error: attemptError } = await supa
     .from("quiz_attempts")
-    .select("id", { count: "exact", head: true });
+    .select("id", {
+      count: "exact",
+      head: true,
+    });
 
   if (attemptError) {
     console.error("Error counting quiz attempts:", attemptError);
   }
-  const totalQuizAttempts = attemptCount || 0;
 
-  // Recent completed quiz attempts (real data, no placeholder).
+  const totalQuizAttempts = attemptCount ?? 0;
+
+  /*
+   * ============================================================
+   * Recent quiz activity
+   * ============================================================
+   */
+
   const { data: recentAttemptsData, error: recentAttemptsError } = await supa
     .from("quiz_attempts")
     .select("id, user_id, quiz_id, score, submitted_at")
     .eq("status", "completed")
-    .order("submitted_at", { ascending: false })
+    .order("submitted_at", {
+      ascending: false,
+    })
     .limit(5);
 
   if (recentAttemptsError) {
-    console.error("Error fetching recent quiz attempts:", recentAttemptsError);
+    console.error(
+      "Error fetching recent quiz attempts:",
+      recentAttemptsError
+    );
   }
 
   const recentAttemptRows = recentAttemptsData ?? [];
+
   const recentUserIds = [
-    ...new Set(recentAttemptRows.map((attempt) => attempt.user_id)),
+    ...new Set(
+      recentAttemptRows
+        .map((attempt) => attempt.user_id)
+        .filter((id): id is string => typeof id === "string")
+    ),
   ];
+
   const recentQuizIds = [
-    ...new Set(recentAttemptRows.map((attempt) => attempt.quiz_id)),
+    ...new Set(
+      recentAttemptRows
+        .map((attempt) => attempt.quiz_id)
+        .filter((id): id is string => typeof id === "string")
+    ),
   ];
 
   const [recentProfilesResult, recentQuizzesResult] = await Promise.all([
@@ -97,10 +162,20 @@ async function AdminDashboardContent() {
           .from("profiles")
           .select("id, full_name, username")
           .in("id", recentUserIds)
-      : Promise.resolve({ data: [], error: null }),
+      : Promise.resolve({
+          data: [] as RecentProfile[],
+          error: null,
+        }),
+
     recentQuizIds.length > 0
-      ? supa.from("quizzes").select("id, title").in("id", recentQuizIds)
-      : Promise.resolve({ data: [], error: null }),
+      ? supa
+          .from("quizzes")
+          .select("id, title")
+          .in("id", recentQuizIds)
+      : Promise.resolve({
+          data: [] as RecentQuiz[],
+          error: null,
+        }),
   ]);
 
   if (recentProfilesResult.error) {
@@ -118,11 +193,9 @@ async function AdminDashboardContent() {
   }
 
   const profileNameById = new Map<string, string>();
-  for (const profile of (recentProfilesResult.data ?? []) as {
-    id: string;
-    full_name: string | null;
-    username: string | null;
-  }[]) {
+
+  for (const profile of (recentProfilesResult.data ??
+    []) as RecentProfile[]) {
     profileNameById.set(
       profile.id,
       profile.full_name || profile.username || "User"
@@ -130,204 +203,109 @@ async function AdminDashboardContent() {
   }
 
   const quizTitleById = new Map<string, string>();
-  for (const quiz of (recentQuizzesResult.data ?? []) as {
-    id: string;
-    title: string | null;
-  }[]) {
+
+  for (const quiz of (recentQuizzesResult.data ?? []) as RecentQuiz[]) {
     quizTitleById.set(quiz.id, quiz.title || "Kuis");
   }
 
-  const recentAttempts = recentAttemptRows.map((attempt) => ({
-    id: attempt.id as string,
-    userName: profileNameById.get(attempt.user_id as string) ?? "User",
-    quizTitle: quizTitleById.get(attempt.quiz_id as string) ?? "Kuis",
-    score: (attempt.score as number | null) ?? null,
-    submittedAt: (attempt.submitted_at as string | null) ?? null,
+  const recentAttempts: RecentAttempt[] = recentAttemptRows.map((attempt) => ({
+    id: attempt.id,
+    userName:
+      typeof attempt.user_id === "string"
+        ? profileNameById.get(attempt.user_id) ?? "User"
+        : "User",
+
+    quizTitle:
+      typeof attempt.quiz_id === "string"
+        ? quizTitleById.get(attempt.quiz_id) ?? "Kuis"
+        : "Kuis",
+
+    score: attempt.score ?? null,
+    submittedAt: attempt.submitted_at ?? null,
   }));
 
-
   return (
-    <main className="p-4 md:p-6 max-w-7xl mx-auto">
+    <main className="mx-auto max-w-7xl p-4 md:p-6">
       <header className="mb-6">
         <h1 className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
           Admin Panel
         </h1>
-        <p className="text-muted-foreground mt-1">Selamat datang, Admin</p>
+
+        <p className="mt-1 text-muted-foreground">
+          Selamat datang, Admin
+        </p>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {/* Summary card: Total Users */}
-        <div
-          className={[
-            "p-4 rounded-lg border border-border bg-card",
-            "hover:bg-muted/50",
-            "dark:hover:bg-dark-muted/50",
-            "transition-colors",
-          ].join(" ")}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">
-                {totalUsers || 0}
-              </div>
-              <div className="text-sm text-muted-foreground mt-1">Total Users</div>
-            </div>
-            <div className="w-12 h-12 rounded-lg flex items-center justify-center bg-emerald-100 dark:bg-emerald-900 dark:text-emerald-300">
-              <svg
-                className="h-6 w-6"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <use href="#Users" />
-              </svg>
-            </div>
-          </div>
-        </div>
+      <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <DashboardCard
+          value={totalUsers ?? 0}
+          label="Total Users"
+          iconId="Users"
+        />
 
-        {/* Summary card: Total Level Terbit */}
-        <div
-          className={[
-            "p-4 rounded-lg border border-border bg-card",
-            "hover:bg-muted/50",
-            "dark:hover:bg-dark-muted/50",
-            "transition-colors",
-          ].join(" ")}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">
-                {publishedLevelCount}
-              </div>
-              <div className="text-sm text-muted-foreground mt-1">Total Level Terbit</div>
-            </div>
-            <div className="w-12 h-12 rounded-lg flex items-center justify-center bg-emerald-100 dark:bg-emerald-900 dark:text-emerald-300">
-              <svg
-                className="h-6 w-6"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <use href="#Layout" />
-              </svg>
-            </div>
-          </div>
-        </div>
+        <DashboardCard
+          value={publishedLevelCount}
+          label="Total Level Terbit"
+          iconId="Layout"
+        />
 
-        {/* Summary card: Total Materi */}
-        <div
-          className={[
-            "p-4 rounded-lg border border-border bg-card",
-            "hover:bg-muted/50",
-            "dark:hover:bg-dark-muted/50",
-            "transition-colors",
-          ].join(" ")}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">
-                {totalLessons}
-              </div>
-              <div className="text-sm text-muted-foreground mt-1">Total Materi</div>
-            </div>
-            <div className="w-12 h-12 rounded-lg flex items-center justify-center bg-emerald-100 dark:bg-emerald-900 dark:text-emerald-300">
-              <svg
-                className="h-6 w-6"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <use href="#Globe" />
-              </svg>
-            </div>
-          </div>
-        </div>
+        <DashboardCard
+          value={totalLessons}
+          label="Total Materi"
+          iconId="Globe"
+        />
 
-        {/* Summary card: Total Percobaan Kuis */}
-        <div
-          className={[
-            "p-4 rounded-lg border border-border bg-card",
-            "hover:bg-muted/50",
-            "dark:hover:bg-dark-muted/50",
-            "transition-colors",
-          ].join(" ")}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">
-                {totalQuizAttempts}
-              </div>
-              <div className="text-sm text-muted-foreground mt-1">Total Percobaan Kuis</div>
-            </div>
-            <div className="w-12 h-12 rounded-lg flex items-center justify-center bg-emerald-100 dark:bg-emerald-900 dark:text-emerald-300">
-              <svg
-                className="h-6 w-6"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <use href="#Clipboard" />
-              </svg>
-            </div>
-          </div>
-        </div>
+        <DashboardCard
+          value={totalQuizAttempts}
+          label="Total Percobaan Kuis"
+          iconId="Clipboard"
+        />
       </div>
 
-      <div className="mt-8">
-        <h2 className="text-xl font-semibold text-emerald-700 dark:text-emerald-400 mb-4">
+      <section className="mt-8">
+        <h2 className="mb-4 text-xl font-semibold text-emerald-700 dark:text-emerald-400">
           Aktivitas Terbaru
         </h2>
-        {recentAttempts.length > 0 ? (
-          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-            {recentAttempts.map((attempt) => (
-              <li
-                key={attempt.id}
-                className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <p className="text-sm font-medium">{attempt.userName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {attempt.quizTitle}
-                  </p>
-                </div>
-                <div className="text-sm sm:text-right">
-                  <p className="font-medium">
-                    Skor: {attempt.score ?? "-"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDateTime(attempt.submittedAt)}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            Belum ada percobaan kuis yang selesai.
-          </p>
-        )}
-      </div>
+
+        <RecentActivity recentAttempts={recentAttempts} />
+      </section>
     </main>
   );
 }
 
-function formatDateTime(value: string | null): string {
-  if (!value) {
-    return "-";
-  }
+function DashboardCard({
+  value,
+  label,
+  iconId,
+}: {
+  value: number;
+  label: string;
+  iconId: string;
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-4 transition-colors hover:bg-muted/50 dark:hover:bg-dark-muted/50">
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">
+            {value}
+          </div>
 
-  const date = new Date(value);
+          <div className="mt-1 text-sm text-muted-foreground">
+            {label}
+          </div>
+        </div>
 
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return date.toLocaleString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-
-function AdminDashboardSkeleton() {
-  return <div className="p-8 text-center">Loading...</div>;
+        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
+          <svg
+            className="h-6 w-6"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <use href={`#${iconId}`} />
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
 }
