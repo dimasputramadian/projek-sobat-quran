@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { cacheLife } from "next/cache";
 import type { SurahDetail, SurahSummary, SurahTafsir } from "@/types/quran";
+import { prayerScheduleDataSchema } from "@/lib/prayer-schedule-schema";
 import type { PrayerScheduleData } from "@/types/prayer";
 
 const BASE_URL = "https://equran.id/api/v2";
@@ -58,33 +59,10 @@ const surahTafsirSchema = z.object({
   ),
 });
 
-const prayerScheduleDaySchema = z.object({
-  tanggal: z.number().int(),
-  tanggal_lengkap: z.string(),
-  hari: z.string(),
-  imsak: z.string(),
-  subuh: z.string(),
-  terbit: z.string(),
-  dhuha: z.string(),
-  dzuhur: z.string(),
-  ashar: z.string(),
-  maghrib: z.string(),
-  isya: z.string(),
-});
-
-const prayerScheduleDataSchema = z.object({
-  provinsi: z.string(),
-  kabkota: z.string(),
-  bulan: z.number().int(),
-  tahun: z.number().int(),
-  bulan_nama: z.string(),
-  jadwal: z.array(prayerScheduleDaySchema),
-});
-
 async function fetchEquranJson<T>(
   path: string,
   init: RequestInit & { next?: { revalidate?: number } },
-  dataSchema: z.ZodType<T>
+  dataSchema: z.ZodType<T, z.ZodTypeDef, unknown>
 ): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,
@@ -158,36 +136,38 @@ export async function getPrayerProvinces(): Promise<string[]> {
 export async function getPrayerKabkota(provinsi: string): Promise<string[]> {
   "use cache";
   cacheLife("days");
-  // Upstream POST tidak di-cache oleh Next; 'use cache' meng-cache hasil
-  // fungsi ini (kunci = provinsi).
-  return fetchEquranJson(
-    "/shalat/kabkota",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provinsi }),
-    },
-    z.array(z.string())
-  );
+  const query = new URLSearchParams({ provinsi });
+  return fetchEquranJson("/shalat/kabkota?" + query, {}, z.array(z.string()));
 }
 
-export async function getPrayerSchedule(params: {
+type ScheduleRequest = {
   provinsi: string;
   kabkota: string;
   bulan: number;
   tahun: number;
-}): Promise<PrayerScheduleData> {
+};
+
+export async function fetchCurrentPrayerSchedule(params: ScheduleRequest): Promise<PrayerScheduleData> {
+  const query = new URLSearchParams({
+    provinsi: params.provinsi,
+    kabkota: params.kabkota,
+    bulan: String(params.bulan),
+    tahun: String(params.tahun),
+  });
+  const data = await fetchEquranJson<PrayerScheduleData>("/shalat?" + query, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  }, prayerScheduleDataSchema);
+  if (data.provinsi.toLowerCase() !== params.provinsi.toLowerCase() ||
+      data.kabkota.toLowerCase() !== params.kabkota.toLowerCase() ||
+      data.bulan !== params.bulan || data.tahun !== params.tahun) {
+    throw new Error("Lokasi atau periode jadwal EQuran.id tidak sesuai.");
+  }
+  return data;
+}
+
+export async function getPrayerSchedule(params: ScheduleRequest): Promise<PrayerScheduleData> {
   "use cache";
-  cacheLife("hours"); // jadwal salat bulanan; segar ~1 jam
-  // Upstream POST tidak di-cache oleh Next; 'use cache' meng-cache hasil
-  // fungsi ini (kunci = provinsi/kabkota/bulan/tahun).
-  return fetchEquranJson(
-    "/shalat",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
-    },
-    prayerScheduleDataSchema
-  );
+  cacheLife("hours");
+  return fetchCurrentPrayerSchedule(params);
 }

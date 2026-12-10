@@ -34,3 +34,20 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+
+## Pengingat salat
+
+Jadwal memakai [EQuran.id](https://equran.id/apidev/shalat). Syuruq memakai kolom `terbit` dan Dhuha memakai kolom `dhuha`. Lokasi tersimpan di `prayer_preferences`. H-1 salat wajib dan pengingat Dhuha memakai satu pemeriksa jadwal dan satu service worker. H-1 berakhir tepat saat salat dimulai. Jendela Dhuha berlangsung 10 menit sejak awal Dhuha untuk memberi dua kesempatan pada interval Cron lima menit. Kedua pengingat perlu diaktifkan dari Pengaturan.
+
+### Setup lingkungan uji
+
+1. Terapkan migrasi `014_prayer_reminders.sql` pada proyek Supabase uji. Gunakan URL, anon key, dan service role key proyek uji.
+2. Buat key VAPID dengan `npx web-push generate-vapid-keys`. Isi variabel pada `.env.example` di konfigurasi lingkungan uji. Simpan `VAPID_PRIVATE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, dan `CRON_SECRET` di server. Hanya public key VAPID dibaca browser.
+3. Jalankan `npm run build` lalu `npm start`. Gunakan localhost atau HTTPS untuk service worker dan Web Push.
+4. Konfigurasikan satu Cron yang mengirim GET ke `/api/cron/prayer-reminders` setiap lima menit (`*/5 * * * *`) dengan header `Authorization: Bearer <CRON_SECRET>`. Untuk UAT manual jalankan endpoint yang sama dengan header tersebut. Jadwal dapat dipasang di penyedia Cron yang mendukung interval ini. Jika memakai Vercel Cron, periksa [batas interval paket](https://vercel.com/docs/cron-jobs/usage-and-pricing). Respons berisi jumlah push yang diterima provider dan jumlah kegagalan. Respons 503 dapat dicoba lagi selama jendela masih terbuka.
+5. Masuk dan simpan lokasi pada **Jadwal Salat**. Periksa urutan jadwal, label Syuruq/Dhuha, dan countdown salat wajib. Ulangi dengan satu kota di masing-masing WIB, WITA, dan WIT.
+6. Buka **Pengaturan**, aktifkan **Pengingat Waktu Salat** dan izinkan browser. Jalankan Cron dua kali antara H-1 dan waktu salat, lalu sekali setelah batas akhir. Periksa satu notifikasi per perangkat. Ubah kota, simpan, lalu periksa waktu yang baru. Aktifkan **Pengingat Dhuha** untuk menguji jendela awal Dhuha secara terpisah.
+7. Uji tab terlihat dengan **Tes Suara** dan pengingat yang masuk. Ulangi dengan suara dimatikan, aplikasi di latar belakang, dan aplikasi ditutup dengan sesi masih aktif. Klik notifikasi untuk memfokuskan jendela atau membuka `/prayer`. Periksa juga izin ditolak dan logout. Browser atau OS mengontrol suara notifikasi latar belakang. Pembatasan autoplay dapat memblokir MP3 di tab yang belum menerima interaksi.
+
+Dedupe memakai klaim unik di Supabase sebelum mengirim push. Penolakan HTTP sementara dapat dicoba ulang sebelum kedaluwarsa. Koneksi putus atau timeout tanpa status HTTP diperlakukan sebagai hasil ambigu dan klaimnya disimpan agar perangkat tidak menerima pengiriman ganda. Status 404/410 menghapus langganan perangkat yang kedaluwarsa.

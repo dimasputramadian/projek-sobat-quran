@@ -1,4 +1,4 @@
-export type PrayerName = "Subuh" | "Dzuhur" | "Ashar" | "Maghrib" | "Isya";
+export type PrayerName = "Subuh" | "Zuhur" | "Asar" | "Magrib" | "Isya";
 
 export interface PrayerScheduleDay {
   tanggal: number;
@@ -6,8 +6,8 @@ export interface PrayerScheduleDay {
   hari: string;
   imsak: string;
   subuh: string;
-  terbit: string;
-  dhuha: string;
+  terbit: string | null;
+  dhuha: string | null;
   dzuhur: string;
   ashar: string;
   maghrib: string;

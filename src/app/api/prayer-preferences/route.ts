@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prayerPreferenceSchema } from "@/lib/validators/schemas";
@@ -80,4 +81,24 @@ export async function PUT(request: Request) {
   }
 
   return NextResponse.json({ data });
+}
+
+const reminderSettings = z.object({
+  prayer_reminder_enabled: z.boolean().optional(),
+  dhuha_reminder_enabled: z.boolean().optional(),
+}).strict();
+
+export async function PATCH(request: Request) {
+  const supabase = await createClient();
+  if (!supabase) return new Response(null, { status: 503 });
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return new Response(null, { status: 401 });
+
+  const parsed = reminderSettings.safeParse(await request.json().catch(() => null));
+  if (!parsed.success || !Object.keys(parsed.data).length) {
+    return new Response(null, { status: 400 });
+  }
+  const { data, error } = await supabase.from("prayer_preferences")
+    .update(parsed.data).eq("user_id", user.id).select("user_id").maybeSingle();
+  return new Response(null, { status: error ? 503 : data ? 204 : 409 });
 }

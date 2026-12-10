@@ -94,7 +94,7 @@ describe("findDaySchedule", () => {
 describe("getFivePrayersFromDay", () => {
   it("lima waktu salat wajib", () => {
     const items = getFivePrayersFromDay(day({}));
-    expect(items.map((i) => i.name)).toEqual(["Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya"]);
+    expect(items.map((i) => i.name)).toEqual(["Subuh", "Zuhur", "Asar", "Magrib", "Isya"]);
     expect(items[0].time).toBe("04:45");
   });
 });
@@ -110,7 +110,7 @@ describe("getNextPrayerInfo", () => {
     // 2026-12-01 11:02 WIB -> Dzuhur 12:00 WIB berikutnya
     const now = new Date("2026-12-01T04:02:00Z"); // 11:02 WIB
     const next = getNextPrayerInfo(jadwal, now, tz);
-    expect(next?.name).toBe("Dzuhur");
+    expect(next?.name).toBe("Zuhur");
     expect(next?.time).toBe("12:00");
     expect(next?.remainingSeconds).toBeGreaterThan(0);
   });
@@ -138,7 +138,7 @@ describe("getNextPrayerInfo", () => {
     // 30 menit sebelum Dzuhur
     const now = new Date("2026-12-01T04:30:00Z"); // 11:30 WIB
     const next = getNextPrayerInfo(jadwal, now, tz);
-    expect(next?.name).toBe("Dzuhur");
+    expect(next?.name).toBe("Zuhur");
     expect(next?.isWithinReminder).toBe(true);
   });
 });

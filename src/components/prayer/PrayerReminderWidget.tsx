@@ -5,12 +5,13 @@ import { AlertCircle, Bell, Clock, MapPin, RefreshCw } from "lucide-react";
 import type { PrayerScheduleData } from "@/types/prayer";
 import {
   DEFAULT_REMINDER_MINUTES,
+  DAILY_PRAYER_FIELDS,
   FIVE_PRAYER_FIELDS,
+  getNextPrayerInfo,
   formatCountdown,
   getDateKey,
   getTimezoneForProvinsi,
   getTomorrowDate,
-  parsePrayerTime,
 } from "@/lib/prayer";
 
 export const LOCAL_PREF_KEY = "sobat-quran-prayer-pref";
@@ -31,44 +32,6 @@ export interface PrayerPrefState {
   bulan: number;
   tahun: number;
   reminderMinutes: number;
-}
-
-type NextPrayer = {
-  name: string;
-  time: string;
-  timestamp: number;
-  remainingSeconds: number;
-};
-
-// Waktu salat berikutnya. Pakai parsePrayerTime bersama (Intl tz, bukan
-// offset hardcoded). `now` diberikan supaya pure + mudah di-test.
-function getNextPrayer(
-  days: CalendarDay[],
-  today: string,
-  now: number,
-  zone: string
-): NextPrayer | null {
-  let result: NextPrayer | null = null;
-  const currentSecond = Math.floor(now / 1000) * 1000;
-  const tomorrow = getTomorrowDate(today);
-  for (const entry of days) {
-    if (entry.date !== today && entry.date !== tomorrow) continue;
-    for (const { name, field } of FIVE_PRAYER_FIELDS) {
-      const time = entry.day[field];
-      if (typeof time !== "string") continue;
-      const timestamp = parsePrayerTime(entry.date, time, zone).getTime();
-      if (!Number.isFinite(timestamp) || timestamp < currentSecond) continue;
-      if (!result || timestamp < result.timestamp) {
-        result = {
-          name,
-          time,
-          timestamp,
-          remainingSeconds: Math.max(0, Math.ceil((timestamp - now) / 1000)),
-        };
-      }
-    }
-  }
-  return result;
 }
 
 // Start with a stable null value during render/prerender. The real clock is
@@ -212,10 +175,7 @@ export function PrayerReminderWidget({
     prefOverride ?? (isAuthenticated ? initialPref : guestPref ?? initialPref);
   const provinsi = source?.provinsi || "DKI Jakarta";
   const kabkota = source?.kabkota || "Kota Jakarta";
-  // `zonaWaktu` tersimpan dipakai; jika kosong diturunkan dari provinsi.
-  const zonaWaktu =
-    (typeof source?.zonaWaktu === "string" && source.zonaWaktu) ||
-    getTimezoneForProvinsi(provinsi);
+  const zonaWaktu = getTimezoneForProvinsi(provinsi);
   const requestedReminder = source?.reminderMinutes;
   const reminderMinutes =
     typeof requestedReminder === "number" && Number.isFinite(requestedReminder)
@@ -317,22 +277,27 @@ export function PrayerReminderWidget({
     () => days?.find((entry) => entry.date === today)?.day,
     [days, today]
   );
-  const fivePrayers = useMemo(
+  const displayFields = prefOverride ? DAILY_PRAYER_FIELDS : FIVE_PRAYER_FIELDS;
+  const dailyTimes = useMemo(
     () =>
       todaySchedule
-        ? FIVE_PRAYER_FIELDS.map(({ name, field }) => ({
-            name,
-            time: todaySchedule[field] || "-",
+        ? displayFields.map((item) => ({
+            ...item,
+            time: todaySchedule[item.field] || "—",
           }))
         : [],
-    [todaySchedule]
+    [displayFields, todaySchedule]
+  );
+  const scheduleDays = useMemo(
+    () => days?.map(({ date, day }) => ({ ...day, tanggal_lengkap: date })),
+    [days]
   );
   const nextPrayerInfo = useMemo(
     () =>
-      days && now !== null && todaySchedule
-        ? getNextPrayer(days, today, now, zonaWaktu)
+      scheduleDays && now !== null
+        ? getNextPrayerInfo(scheduleDays, new Date(now), zonaWaktu)
         : null,
-    [days, today, now, zonaWaktu, todaySchedule]
+    [scheduleDays, now, zonaWaktu]
   );
   const error = current?.error || (!todaySchedule
     ? "Data jadwal hari ini belum tersedia."
@@ -475,8 +440,8 @@ export function PrayerReminderWidget({
         </div>
       )}
 
-      <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-        {fivePrayers.map((item) => {
+      <div className={"mt-5 grid grid-cols-2 gap-2.5 " + (prefOverride ? "sm:grid-cols-4 lg:grid-cols-7" : "sm:grid-cols-5")}>
+        {dailyTimes.map((item) => {
           return (
             <div
               key={item.name}
@@ -487,6 +452,7 @@ export function PrayerReminderWidget({
               <p className="mt-1 text-base font-bold tabular-nums">
                 {item.time}
               </p>
+              {"description" in item && <p className="text-[11px] text-muted-foreground">{item.description}</p>}
             </div>
           );
         })}

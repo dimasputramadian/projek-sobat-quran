@@ -3,6 +3,7 @@ import { connection } from "next/server";
 
 import { AvatarSvg } from "@/components/brand/Avatars";
 import SettingsForm from "@/components/settings/SettingsForm";
+import { PrayerReminderSettings } from "@/components/settings/PrayerReminderSettings";
 import { LogoutButton } from "@/components/settings/LogoutButton";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserContext } from "@/lib/supabase/queries";
@@ -80,15 +81,7 @@ async function SettingsPageContent() {
             }
           />
 
-          {/* Preferensi salat */}
-          <section className="rounded-2xl border border-border bg-card p-6">
-            <p className="text-sm font-bold">
-              Pengingat Waktu Salat
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Atur kota salat & waktu reminder di halaman Jadwal Salat.
-            </p>
-          </section>
+          <PrayerReminderSettings preference={ctx.prayerPreference} />
 
           <LogoutButton />
         </>

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   CalendarDays,
@@ -15,6 +16,7 @@ import {
 } from "@/components/prayer/PrayerReminderWidget";
 import type { PrayerScheduleData } from "@/types/prayer";
 import {
+  DAILY_PRAYER_FIELDS,
   DEFAULT_REMINDER_MINUTES,
   getDateKey,
   getTimezoneForProvinsi,
@@ -25,7 +27,6 @@ type PrayerPref = {
   provinsi: string;
   kabkota: string;
   reminderMinutes: number;
-  zonaWaktu?: string;
 };
 
 type ScheduleResult = {
@@ -53,12 +54,8 @@ function normalizePref(input?: Partial<PrayerPrefState> | null): PrayerPref {
     reminderMinutes:
       typeof input?.reminderMinutes === "number" &&
       Number.isFinite(input.reminderMinutes)
-        ? Math.max(0, input.reminderMinutes)
+        ? Math.min(180, Math.max(5, Math.round(input.reminderMinutes)))
         : DEFAULT_PREF.reminderMinutes,
-    zonaWaktu:
-      typeof input?.zonaWaktu === "string" && input.zonaWaktu
-        ? input.zonaWaktu
-        : undefined,
   };
 }
 
@@ -100,8 +97,8 @@ export function PrayerScheduleClient({
   );
   const [scheduleRetry, setScheduleRetry] = useState(0);
 
-  // Guests keep their selected city in localStorage. Auth members get the
-  // value from Supabase on the server, then updates are persisted below.
+  // Guests keep their selected city in localStorage. Signed-in users load
+  // their saved reminder location from Supabase.
   // setTimeout keeps the localStorage read out of the effect body so React
   // does not warn about cascading state updates.
   useEffect(() => {
@@ -202,89 +199,69 @@ export function PrayerScheduleClient({
     return cities[0];
   }, [cities, pref.kabkota]);
 
-  const tz = useMemo(
-    () => pref.zonaWaktu || getTimezoneForProvinsi(pref.provinsi),
-    [pref.zonaWaktu, pref.provinsi]
-  );
+  const tz = getTimezoneForProvinsi(pref.provinsi);
+  const resolvedPref = useMemo(() => ({
+    ...pref, kabkota: resolvedKabkota, zonaWaktu: tz,
+  }), [pref, resolvedKabkota, tz]);
 
-  const resolvedPref = useMemo(
-    () => ({
-      ...pref,
-      kabkota: resolvedKabkota,
-      zonaWaktu: tz,
-    }),
-    [pref, resolvedKabkota, tz]
+  const locationKey = JSON.stringify([resolvedPref.provinsi, resolvedPref.kabkota, resolvedPref.reminderMinutes]);
+  const [savedLocation, setSavedLocation] = useState(() =>
+    initialPref?.provinsi && initialPref.kabkota
+      ? JSON.stringify([initialPref.provinsi, initialPref.kabkota, pref.reminderMinutes])
+      : ""
   );
+  const [savingLocation, setSavingLocation] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
 
-  // Simpan preferensi. localStorage (guest + member) disimpan saat berubah;
-  // DB hanya di-PUT kalau member DAN nilai benar-benar berubah — TIDAK di
-  // mount, tidak berulang. `zonaWaktu` hanya localStorage (tidak ada kolom DB).
-  const lastSavedKey = useRef<string | null>(null);
   useEffect(() => {
-    if (!prefHydrated || !resolvedPref.kabkota) return;
-
-    const stored = {
-      provinsi: resolvedPref.provinsi,
-      kabkota: resolvedPref.kabkota,
-      reminderMinutes: resolvedPref.reminderMinutes,
-      zonaWaktu: resolvedPref.zonaWaktu,
-    };
-
+    if (!prefHydrated || isAuthenticated || !resolvedPref.kabkota) return;
     try {
-      localStorage.setItem(LOCAL_PREF_KEY, JSON.stringify(stored));
+      localStorage.setItem(LOCAL_PREF_KEY, JSON.stringify(resolvedPref));
     } catch {
-      // localStorage may be unavailable (private mode); request still works.
+      // The schedule remains available without localStorage.
     }
+  }, [prefHydrated, isAuthenticated, resolvedPref]);
 
-    if (!isAuthenticated) return;
-
-    const dbKey = JSON.stringify([
-      resolvedPref.provinsi,
-      resolvedPref.kabkota,
-      resolvedPref.reminderMinutes,
-    ]);
-    if (lastSavedKey.current === dbKey) return;
-
-    // Mount pertama: catat nilai, jangan tulis DB sia-sia.
-    if (lastSavedKey.current === null) {
-      lastSavedKey.current = dbKey;
-      return;
-    }
-    lastSavedKey.current = dbKey;
-
-    const controller = new AbortController();
-    fetch("/api/prayer-preferences", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        provinsi: resolvedPref.provinsi,
-        kabkota: resolvedPref.kabkota,
-        reminder_minutes: Math.min(180, Math.max(5, resolvedPref.reminderMinutes)),
-      }),
-      signal: controller.signal,
-    }).catch(() => {
-      // A failed preference update must not block the schedule itself.
-    });
-
-    return () => controller.abort();
-  }, [resolvedPref, prefHydrated, isAuthenticated]);
-
-  // Read the browser clock only after mount. Never read Date.now()/new Date()
-  // directly in render, because that would make the prerendered output unstable.
-  // Bulan/tahun + "hari ini" dihitung dalam ZONA WILAYAH (bukan tz browser).
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const timer = window.setTimeout(() => {
-      const now = new Date();
-      const parts = getZonedParts(now, tz);
-      setCalendar({
-        bulan: parts.month,
-        tahun: parts.year,
-        todayKey: getDateKey(now, tz),
+  async function saveLocation() {
+    setSavingLocation(true);
+    setSaveStatus("");
+    try {
+      const response = await fetch("/api/prayer-preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provinsi: resolvedPref.provinsi,
+          kabkota: resolvedPref.kabkota,
+          reminder_minutes: resolvedPref.reminderMinutes,
+        }),
       });
-    }, 0);
+      if (!response.ok) throw new Error("Gagal menyimpan lokasi pengingat.");
+      setSavedLocation(locationKey);
+      setSaveStatus("Lokasi pengingat disimpan.");
+    } catch {
+      setSaveStatus("Gagal menyimpan lokasi pengingat. Coba lagi.");
+    } finally {
+      setSavingLocation(false);
+    }
+  }
 
-    return () => window.clearTimeout(timer);
+  useEffect(() => {
+    const updateCalendar = () => {
+      const now = new Date();
+      const todayKey = getDateKey(now, tz);
+      const { month, year } = getZonedParts(now, tz);
+      setCalendar((previous) => previous?.todayKey === todayKey
+        ? previous
+        : { bulan: month, tahun: year, todayKey });
+    };
+    const first = window.setTimeout(updateCalendar, 0);
+    const timer = window.setInterval(updateCalendar, 1000);
+    document.addEventListener("visibilitychange", updateCalendar);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateCalendar);
+    };
   }, [tz]);
 
   const scheduleRequestKey = calendar
@@ -381,6 +358,7 @@ export function PrayerScheduleClient({
   };
 
   const handleProvinceChange = (provinsi: string) => {
+    setSaveStatus("");
     setCities([]);
     setCitiesLoading(true);
     setCitiesError(null);
@@ -389,13 +367,9 @@ export function PrayerScheduleClient({
   };
 
   const handleCityChange = (kabkota: string) => {
+    setSaveStatus("");
     resetScheduleUi();
     setPref((prev) => ({ ...prev, kabkota }));
-  };
-
-  const handleReminderChange = (reminderMinutes: number) => {
-    const clamped = Math.min(180, Math.max(5, reminderMinutes));
-    setPref((prev) => ({ ...prev, reminderMinutes: clamped }));
   };
 
   const retryProvinces = () => {
@@ -434,7 +408,7 @@ export function PrayerScheduleClient({
             <select
               value={resolvedPref.provinsi}
               onChange={(event) => handleProvinceChange(event.target.value)}
-              disabled={provincesLoading}
+              disabled={provincesLoading || savingLocation}
               className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:opacity-60"
             >
               {provinceOptions.map((province) => (
@@ -452,7 +426,7 @@ export function PrayerScheduleClient({
             <select
               value={resolvedPref.kabkota}
               onChange={(event) => handleCityChange(event.target.value)}
-              disabled={citiesLoading || cityOptions.length === 0}
+              disabled={citiesLoading || savingLocation || cityOptions.length === 0}
               className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 disabled:opacity-60"
             >
               {cityOptions.map((city) => (
@@ -464,25 +438,40 @@ export function PrayerScheduleClient({
           </label>
         </div>
 
-        {/* Reminder sebelum salat (menit). Selaras PRD default 60, DB 5..180. */}
-        <label className="space-y-1.5 block">
-          <span className="text-xs font-semibold text-muted-foreground">
-            Pengingat sebelum salat
-          </span>
+        <label className="block space-y-1.5">
+          <span className="text-xs font-semibold text-muted-foreground">Sorot hitung mundur sebelum salat</span>
           <select
             value={resolvedPref.reminderMinutes}
-            onChange={(event) =>
-              handleReminderChange(Number(event.target.value))
-            }
-            className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 sm:max-w-xs"
+            disabled={savingLocation}
+            onChange={(event) => {
+              setSaveStatus("");
+              setPref({ ...pref, reminderMinutes: Number(event.target.value) });
+            }}
+            className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm sm:max-w-xs"
           >
-            {[15, 30, 45, 60, 90, 120, 180].map((minutes) => (
-              <option key={minutes} value={minutes}>
-                {minutes} menit
-              </option>
-            ))}
+            {Array.from(new Set([15, 30, 45, 60, 90, 120, 180, resolvedPref.reminderMinutes]))
+              .sort((first, second) => first - second)
+              .map((minutes) => <option key={minutes} value={minutes}>{minutes} menit</option>)}
           </select>
         </label>
+
+        {isAuthenticated && (
+          <div className="space-y-2">
+            {savedLocation !== locationKey && (
+              <button type="button" onClick={() => void saveLocation()}
+                disabled={!resolvedPref.kabkota || citiesLoading || savingLocation || !cities.includes(resolvedPref.kabkota)}
+                className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">
+                {savingLocation ? "Menyimpan..." : "Simpan Lokasi Pengingat"}
+              </button>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {savedLocation === locationKey
+                ? <Link href="/settings" className="underline">Atur notifikasi di Pengaturan.</Link>
+                : "Simpan pilihan untuk memperbarui lokasi pengingat dan hitung mundur."}
+            </p>
+            {saveStatus && <p role="status" className="text-xs text-muted-foreground">{saveStatus}</p>}
+          </div>
+        )}
 
         {provincesLoading && (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -584,15 +573,16 @@ export function PrayerScheduleClient({
 
         {!scheduleLoading && !scheduleError && schedule && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-xs">
+            <table className="w-full min-w-[760px] border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border text-left text-muted-foreground">
                   <th className="px-2 py-2 font-semibold">Tanggal</th>
-                  <th className="px-2 py-2 font-semibold">Subuh</th>
-                  <th className="px-2 py-2 font-semibold">Dzuhur</th>
-                  <th className="px-2 py-2 font-semibold">Ashar</th>
-                  <th className="px-2 py-2 font-semibold">Maghrib</th>
-                  <th className="px-2 py-2 font-semibold">Isya</th>
+                  {DAILY_PRAYER_FIELDS.map((item) => (
+                    <th key={item.field} scope="col" className="px-2 py-2 font-semibold">
+                      {item.name}
+                      {"description" in item && <span className="block text-[10px] font-normal">{item.description}</span>}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -611,11 +601,9 @@ export function PrayerScheduleClient({
                         {isToday ? "Hari ini · " : ""}
                         {day.hari}, {day.tanggal}
                       </td>
-                      <td className="px-2 py-2 tabular-nums">{day.subuh}</td>
-                      <td className="px-2 py-2 tabular-nums">{day.dzuhur}</td>
-                      <td className="px-2 py-2 tabular-nums">{day.ashar}</td>
-                      <td className="px-2 py-2 tabular-nums">{day.maghrib}</td>
-                      <td className="px-2 py-2 tabular-nums">{day.isya}</td>
+                      {DAILY_PRAYER_FIELDS.map(({ field }) => (
+                        <td key={field} className="px-2 py-2 tabular-nums">{day[field] ?? "—"}</td>
+                      ))}
                     </tr>
                   );
                 })}

@@ -166,3 +166,66 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+self.addEventListener("push", (event) => {
+  event.waitUntil(showPrayerReminder(event));
+});
+
+async function showPrayerReminder(event) {
+  try {
+    const payload = event.data?.json();
+    if (payload?.type !== "prayer-reminder" || !(Date.now() < payload.expiresAt)) return;
+
+    // Recheck the signed-in account, saved location and current schedule before
+    // displaying anything that may have waited in the push provider's queue.
+    const response = await fetch("/api/prayer-reminders/validate", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) return;
+    const reminder = await response.json();
+    if (!(Date.now() < reminder.expiresAt)) return;
+
+    const tag = reminder.key;
+    const displayed = await self.registration.getNotifications({ tag });
+    if (displayed.length || !(Date.now() < reminder.expiresAt)) return;
+    const windows = await self.clients.matchAll({ type: "window" });
+    const visible = windows.find((client) => client.focused && client.visibilityState === "visible") ??
+      windows.find((client) => client.visibilityState === "visible");
+    if (!(Date.now() < reminder.expiresAt)) return;
+    await self.registration.showNotification(reminder.title, {
+      body: reminder.body,
+      icon: "/icons/icon-192x192.png",
+      tag,
+      ...(visible ? { silent: true } : {}),
+      data: { type: "prayer-reminder" },
+    });
+    if (visible && Date.now() < reminder.expiresAt) {
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(reminder.key));
+      const audioKey = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      visible.postMessage({ type: "sobatquran:prayer-push", reminder: { ...reminder, key: audioKey } });
+    }
+  } catch {
+    // Malformed pushes and unavailable schedules fail closed.
+  }
+}
+
+self.addEventListener("notificationclick", (event) => {
+  if (event.notification.data?.type !== "prayer-reminder") return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existing = windows.find((client) => new URL(client.url).pathname === "/prayer") ?? windows[0];
+    if (existing) {
+      try {
+        await existing.focus();
+        return;
+      } catch {
+        // The window may have closed during the click.
+      }
+    }
+    await self.clients.openWindow("/prayer");
+  })());
+});

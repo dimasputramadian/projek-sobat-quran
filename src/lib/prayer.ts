@@ -15,10 +15,17 @@ export const DEFAULT_REMINDER_MINUTES = 60;
 
 export const FIVE_PRAYER_FIELDS = [
   { name: "Subuh", field: "subuh" },
-  { name: "Dzuhur", field: "dzuhur" },
-  { name: "Ashar", field: "ashar" },
-  { name: "Maghrib", field: "maghrib" },
+  { name: "Zuhur", field: "dzuhur" },
+  { name: "Asar", field: "ashar" },
+  { name: "Magrib", field: "maghrib" },
   { name: "Isya", field: "isya" },
+] as const;
+
+export const DAILY_PRAYER_FIELDS = [
+  FIVE_PRAYER_FIELDS[0],
+  { name: "Syuruq", field: "terbit", description: "Matahari terbit" },
+  { name: "Dhuha", field: "dhuha", description: "Waktu salat sunnah Dhuha" },
+  ...FIVE_PRAYER_FIELDS.slice(1),
 ] as const;
 
 // ---- Zona waktu wilayah Indonesia ----
@@ -104,18 +111,19 @@ export function getTomorrowDate(dateKey: string): string {
 }
 
 // ---- Parsing waktu salat HH:mm di tanggal + zona -> timestamp aktual ----
-const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const PRAYER_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function parsePrayerTime(
   dateKey: string,
   hhmm: string,
   timezone: string
 ): Date {
-  if (!HHMM_RE.test(hhmm)) return new Date(NaN);
+  if (!PRAYER_TIME_PATTERN.test(hhmm)) return new Date(NaN);
 
   // Tebak UTC, lalu koreksi offset zona dari hasil formatToParts. Ini
   // menghindari hardcoded offset & benar untuk zona apa pun.
   const utcGuess = Date.parse(`${dateKey}T${hhmm}:00Z`);
+  if (!Number.isFinite(utcGuess)) return new Date(NaN);
   const p = getZonedParts(new Date(utcGuess), timezone);
   const representedAsUtc = Date.UTC(
     p.year,
@@ -159,7 +167,7 @@ export function getFivePrayersFromDay(day: PrayerScheduleDay): PrayerTimeItem[] 
   return FIVE_PRAYER_FIELDS.map(({ name, field }) => ({
     name,
     time: day[field],
-  })) as PrayerTimeItem[];
+  }));
 }
 
 // ---- Waktu salat berikutnya ----

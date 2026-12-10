@@ -8,20 +8,22 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-// PWA: daftarkan service worker /sw.js sekali (production). SW ini hanya
-// cache aset publik + offline fallback; tidak menyimpan data pribadi.
+// PWA: daftarkan service worker /sw.js sekali (production). SW menangani
+// aset publik, fallback offline, dan push pengingat salat.
 export function registerServiceWorker() {
   if (typeof window === "undefined") return;
   if (!("serviceWorker" in navigator)) return;
   // Dev tidak punya /sw.js ter-bundle reliably; daftarkan di production.
   if (process.env.NODE_ENV !== "production") return;
-  window.addEventListener("load", () => {
+  const register = () => {
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
       .catch(() => {
         // PWA opsional; app tetap jalan tanpa SW.
       });
-  });
+  };
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register, { once: true });
 }
 
 // Render di root layout. Kartu instal terpisah (InstallPwaCard).
