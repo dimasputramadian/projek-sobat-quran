@@ -173,7 +173,7 @@ export default function LandingPage() {
                       Quran Academy
                     </p>
                     <p className="text-xs mt-1 text-muted-foreground ">
-                      Pembelajaran Al-Qur'an interaktif
+                      Pembelajaran Al-Qur&apos;an interaktif
                     </p>
                   </div>
                 </div>

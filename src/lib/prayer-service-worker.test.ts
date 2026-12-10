@@ -14,19 +14,24 @@ const reminder = {
   expiresAt: now + 30_000,
 };
 
-function worker(windows: object[] = [], valid = true) {
+function worker(windows: object[] = [], valid = true, script = "/sw.js") {
   const listeners = new Map<string, (event: object) => void>();
   const openWindow = vi.fn();
   const display = vi.fn();
   const existing = vi.fn().mockResolvedValue([]);
   const fetch = vi.fn().mockResolvedValue({ ok: valid, json: async () => reminder });
+  const claim = vi.fn();
+  const skipWaiting = vi.fn();
+  const caches = { open: vi.fn(), keys: vi.fn() };
   vm.runInNewContext(source, {
     self: {
+      location: new URL(script, "https://example.test"),
       addEventListener: (type: string, listener: (event: object) => void) => listeners.set(type, listener),
-      clients: { matchAll: async () => windows, openWindow },
+      clients: { matchAll: async () => windows, openWindow, claim },
       registration: { showNotification: display, getNotifications: existing },
+      skipWaiting,
     },
-    fetch, URL, TextEncoder, crypto: webcrypto, Date: { now: () => now },
+    caches, fetch, URL, TextEncoder, crypto: webcrypto, Date: { now: () => now },
   });
 
   async function dispatch(type: string, event: object) {
@@ -35,7 +40,7 @@ function worker(windows: object[] = [], valid = true) {
     await result;
   }
   return {
-    openWindow, display, existing, fetch,
+    openWindow, display, existing, fetch, dispatch, caches, claim, skipWaiting,
     push: (value = reminder) => dispatch("push", { data: { json: () => value } }),
     click: () => dispatch("notificationclick", {
       notification: { data: { type: "prayer-reminder" }, close: vi.fn() },
@@ -44,6 +49,25 @@ function worker(windows: object[] = [], valid = true) {
 }
 
 describe("prayer service worker", () => {
+  it("handles push without caching or intercepting requests in development mode", async () => {
+    const sw = worker([], true, "/sw.js?push-only=1");
+    const respondWith = vi.fn();
+    await sw.dispatch("install", {});
+    await sw.dispatch("activate", {});
+    await sw.dispatch("fetch", {
+      request: { method: "GET", url: "https://example.test/_next/static/app.js" },
+      respondWith,
+    });
+    await sw.push();
+
+    expect(sw.skipWaiting).toHaveBeenCalledOnce();
+    expect(sw.claim).toHaveBeenCalledOnce();
+    expect(sw.caches.open).not.toHaveBeenCalled();
+    expect(sw.caches.keys).not.toHaveBeenCalled();
+    expect(respondWith).not.toHaveBeenCalled();
+    expect(sw.display).toHaveBeenCalledOnce();
+  });
+
   it("shows a silent notification and sends the sound event to one visible tab", async () => {
     const other = { visibilityState: "visible", postMessage: vi.fn() };
     const focused = { focused: true, visibilityState: "visible", postMessage: vi.fn() };

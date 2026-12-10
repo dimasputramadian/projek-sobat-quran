@@ -235,7 +235,15 @@ export function PrayerScheduleClient({
           reminder_minutes: resolvedPref.reminderMinutes,
         }),
       });
-      if (!response.ok) throw new Error("Gagal menyimpan lokasi pengingat.");
+      if (response.status === 401) {
+        setSaveStatus("Masuk kembali untuk menyimpan lokasi pengingat.");
+        return;
+      }
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { error?: unknown } | null;
+        setSaveStatus(typeof result?.error === "string" ? result.error : "Gagal menyimpan lokasi pengingat. Coba lagi.");
+        return;
+      }
       setSavedLocation(locationKey);
       setSaveStatus("Lokasi pengingat disimpan.");
     } catch {

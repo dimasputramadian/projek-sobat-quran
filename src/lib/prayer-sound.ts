@@ -7,8 +7,10 @@ const played = new Map<string, number>();
 let audio: HTMLAudioElement | undefined;
 let pending = false;
 let fallbackSound = true;
+let unsavedSound: boolean | undefined;
 
 export function isPrayerSoundEnabled() {
+  if (unsavedSound !== undefined) return unsavedSound;
   try {
     return localStorage.getItem(PRAYER_SOUND_KEY) !== "false";
   } catch {
@@ -17,29 +19,36 @@ export function isPrayerSoundEnabled() {
 }
 
 export function setPrayerSoundEnabled(enabled: boolean) {
+  let saved = true;
   try {
     localStorage.setItem(PRAYER_SOUND_KEY, String(enabled));
   } catch {
     // Keep the device preference for this page when storage is unavailable.
+    saved = false;
   }
   fallbackSound = enabled;
+  unsavedSound = saved ? undefined : enabled;
   if (!enabled) audio?.pause();
+  return saved;
 }
 
 export async function playPrayerSound() {
   try {
     audio ??= new Audio(PRAYER_SOUND_URL);
-    if (!audio.paused || pending) return;
+    if (!audio.paused) return true;
+    if (pending) return false;
     pending = true;
     audio.loop = false;
     audio.currentTime = 0;
     try {
       await audio.play();
+      return true;
     } finally {
       pending = false;
     }
   } catch {
     // Browsers may block playback before a user gesture.
+    return false;
   }
 }
 

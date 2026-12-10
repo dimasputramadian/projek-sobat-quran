@@ -7,6 +7,28 @@ export async function getPushRegistration() {
   return navigator.serviceWorker.getRegistration("/");
 }
 
+export function registerServiceWorker() {
+  const script = process.env.NODE_ENV === "development" ? "/sw.js?push-only=1" : "/sw.js";
+  return navigator.serviceWorker.register(script, { scope: "/" });
+}
+
+async function getActivePushRegistration() {
+  const workers = navigator.serviceWorker;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      registerServiceWorker().then((registration) => registration.active ? registration : workers.ready),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("Service worker activation timed out")), 8000);
+      }),
+    ]);
+  } catch {
+    throw new Error("Layanan notifikasi belum siap. Muat ulang halaman lalu coba lagi.");
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function updateSubscription(method: "PUT" | "DELETE", data: unknown) {
   const response = await fetch("/api/push-subscriptions", {
     method,
@@ -17,8 +39,7 @@ async function updateSubscription(method: "PUT" | "DELETE", data: unknown) {
 }
 
 export async function enablePrayerPush(publicKey: string) {
-  const registration = await getPushRegistration();
-  if (!registration?.active) throw new Error("Muat ulang halaman sebelum mengaktifkan notifikasi.");
+  const registration = await getActivePushRegistration();
   const existing = await registration.pushManager.getSubscription();
   const key = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
   const existingKey = existing?.options.applicationServerKey;
@@ -32,13 +53,16 @@ export async function enablePrayerPush(publicKey: string) {
     applicationServerKey: key,
   });
   const subscription = (keyChanged ? null : existing) ?? await subscribe();
-  const saved = await updateSubscription("PUT", subscription.toJSON());
+  let saved = await updateSubscription("PUT", subscription.toJSON());
   if (saved.ok) return;
   // A browser profile can retain a subscription from a previous account.
   if (saved.status === 409 && await subscription.unsubscribe()) {
     const replacement = await subscribe();
-    if ((await updateSubscription("PUT", replacement.toJSON())).ok) return;
+    saved = await updateSubscription("PUT", replacement.toJSON());
+    if (saved.ok) return;
   }
+  if (saved.status === 401) throw new Error("Masuk kembali untuk mengaktifkan notifikasi.");
+  if (saved.status === 503) throw new Error("Server belum bisa menyimpan perangkat untuk notifikasi. Coba lagi nanti.");
   throw new Error("Gagal mengaktifkan pengingat di perangkat ini.");
 }
 

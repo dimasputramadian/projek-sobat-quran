@@ -32,7 +32,7 @@ export async function GET() {
     }
 
     // Format: tambahkan status completed per user (tidak ada untuk guest)
-    const formattedChallenges = (challenges as any[] | []).map((challenge: any) => ({
+    const formattedChallenges = (challenges ?? []).map((challenge) => ({
       id: challenge.id,
       date: challenge.date,
       reward: challenge.reward,
@@ -72,7 +72,7 @@ export async function GET() {
     return NextResponse.json({ error: challengesError.message }, { status: 500 });
   }
 
-  const formattedChallenges = (challenges as any[] | []).map((challenge: any) => {
+  const formattedChallenges = (challenges ?? []).map((challenge) => {
     const isCompleted = !!userChallenge?.completed_at;
     return {
       id: challenge.id,

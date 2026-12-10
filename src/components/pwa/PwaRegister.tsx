@@ -2,34 +2,20 @@
 
 import React, { useEffect, useState } from "react";
 import { Download, Share, X } from "lucide-react";
+import { registerServiceWorker } from "@/lib/push-device";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-// PWA: daftarkan service worker /sw.js sekali (production). SW menangani
-// aset publik, fallback offline, dan push pengingat salat.
-export function registerServiceWorker() {
-  if (typeof window === "undefined") return;
-  if (!("serviceWorker" in navigator)) return;
-  // Dev tidak punya /sw.js ter-bundle reliably; daftarkan di production.
-  if (process.env.NODE_ENV !== "production") return;
-  const register = () => {
-    navigator.serviceWorker
-      .register("/sw.js", { scope: "/" })
-      .catch(() => {
-        // PWA opsional; app tetap jalan tanpa SW.
-      });
-  };
-  if (document.readyState === "complete") register();
-  else window.addEventListener("load", register, { once: true });
-}
-
 // Render di root layout. Kartu instal terpisah (InstallPwaCard).
 export function PwaRegister() {
   React.useEffect(() => {
-    registerServiceWorker();
+    if (!("serviceWorker" in navigator)) return;
+    void registerServiceWorker().catch(() => {
+      // Aktivasi pengingat mencoba lagi dan menampilkan status jika gagal.
+    });
   }, []);
   return null;
 }

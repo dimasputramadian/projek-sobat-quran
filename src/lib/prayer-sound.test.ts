@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { handlePrayerSound, playPrayerSound, setPrayerSoundEnabled } from "./prayer-sound";
+import { handlePrayerSound, isPrayerSoundEnabled, playPrayerSound, setPrayerSoundEnabled } from "./prayer-sound";
 import { buildPrayerReminders } from "./prayer-reminders";
 
 const userId = "718b3706-995a-40d0-afa2-314dbda8e065";
@@ -71,9 +71,18 @@ describe("foreground prayer audio", () => {
     play.mockImplementationOnce(() => new Promise((_, reject) => { finish = reject; }));
     const calls = Promise.all([playPrayerSound(), playPrayerSound(), playPrayerSound()]);
     finish(new Error("Autoplay disabled"));
-    await expect(calls).resolves.toEqual([undefined, undefined, undefined]);
+    await expect(calls).resolves.toEqual([false, false, false]);
     expect(play).toHaveBeenCalledTimes(1);
-    await playPrayerSound();
+    await expect(playPrayerSound()).resolves.toBe(true);
     expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the temporary sound choice when storage can read but cannot write", () => {
+    vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => { throw new Error("Storage full"); });
+
+    expect(setPrayerSoundEnabled(false)).toBe(false);
+    expect(isPrayerSoundEnabled()).toBe(false);
+    expect(setPrayerSoundEnabled(true)).toBe(true);
+    expect(isPrayerSoundEnabled()).toBe(true);
   });
 });

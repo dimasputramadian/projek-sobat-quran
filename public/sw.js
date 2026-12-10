@@ -7,6 +7,7 @@
  */
 
 const VERSION = "v2";
+const PUSH_ONLY = new URL(self.location.href).searchParams.has("push-only");
 
 const STATIC_CACHE = `sq-static-${VERSION}`;
 const PAGE_CACHE = `sq-pages-${VERSION}`;
@@ -21,6 +22,10 @@ const PRECACHE = [
 ];
 
 self.addEventListener("install", (event) => {
+  if (PUSH_ONLY) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil(
     caches
       .open(STATIC_CACHE)
@@ -30,6 +35,10 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
+  if (PUSH_ONLY) {
+    event.waitUntil(self.clients.claim());
+    return;
+  }
   event.waitUntil(
     caches
       .keys()
@@ -89,6 +98,7 @@ function isPublicCacheablePage(url) {
 }
 
 self.addEventListener("fetch", (event) => {
+  if (PUSH_ONLY) return;
   const { request } = event;
 
   if (request.method !== "GET") {

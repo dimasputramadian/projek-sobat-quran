@@ -77,7 +77,16 @@ export async function PUT(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Failed to save prayer preference", { code: error.code });
+    return NextResponse.json(
+      {
+        error: error.code === "42501"
+          ? "Server belum punya izin untuk menyimpan lokasi pengingat."
+          : "Gagal menyimpan lokasi pengingat. Coba lagi.",
+        code: error.code,
+      },
+      { status: 500 }
+    );
   }
 
   return NextResponse.json({ data });
