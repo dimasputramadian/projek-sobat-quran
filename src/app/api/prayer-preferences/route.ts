@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prayerPreferenceSchema } from "@/lib/validators/schemas";
@@ -22,7 +21,7 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("prayer_preferences")
-    .select("*")
+    .select("provinsi,kabkota")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -69,11 +68,10 @@ export async function PUT(request: Request) {
         user_id: user.id,
         provinsi: parsed.data.provinsi,
         kabkota: parsed.data.kabkota,
-        reminder_minutes: parsed.data.reminder_minutes,
       },
       { onConflict: "user_id" }
     )
-    .select()
+    .select("provinsi,kabkota")
     .single();
 
   if (error) {
@@ -81,8 +79,8 @@ export async function PUT(request: Request) {
     return NextResponse.json(
       {
         error: error.code === "42501"
-          ? "Server belum punya izin untuk menyimpan lokasi pengingat."
-          : "Gagal menyimpan lokasi pengingat. Coba lagi.",
+          ? "Server belum punya izin untuk menyimpan lokasi jadwal salat."
+          : "Gagal menyimpan lokasi jadwal salat. Coba lagi.",
         code: error.code,
       },
       { status: 500 }
@@ -90,24 +88,4 @@ export async function PUT(request: Request) {
   }
 
   return NextResponse.json({ data });
-}
-
-const reminderSettings = z.object({
-  prayer_reminder_enabled: z.boolean().optional(),
-  dhuha_reminder_enabled: z.boolean().optional(),
-}).strict();
-
-export async function PATCH(request: Request) {
-  const supabase = await createClient();
-  if (!supabase) return new Response(null, { status: 503 });
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return new Response(null, { status: 401 });
-
-  const parsed = reminderSettings.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || !Object.keys(parsed.data).length) {
-    return new Response(null, { status: 400 });
-  }
-  const { data, error } = await supabase.from("prayer_preferences")
-    .update(parsed.data).eq("user_id", user.id).select("user_id").maybeSingle();
-  return new Response(null, { status: error ? 503 : data ? 204 : 409 });
 }

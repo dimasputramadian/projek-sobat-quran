@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { Download, Share, X } from "lucide-react";
-import { registerServiceWorker } from "@/lib/push-device";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -13,8 +12,9 @@ interface BeforeInstallPromptEvent extends Event {
 export function PwaRegister() {
   React.useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    void registerServiceWorker().catch(() => {
-      // Aktivasi pengingat mencoba lagi dan menampilkan status jika gagal.
+    const script = process.env.NODE_ENV === "development" ? "/sw.js?dev=1" : "/sw.js";
+    void navigator.serviceWorker.register(script, { scope: "/" }).catch(() => {
+      // The app can still load when the service worker is unavailable.
     });
   }, []);
   return null;

@@ -34,5 +34,4 @@ export interface NextPrayerInfo {
   targetDate: Date;
   remainingSeconds: number;
   isTomorrow: boolean;
-  isWithinReminder: boolean;
 }

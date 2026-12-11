@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Bell, Clock, MapPin, RefreshCw } from "lucide-react";
+import { AlertCircle, Clock, MapPin, RefreshCw, Sunrise } from "lucide-react";
 import type { PrayerScheduleData } from "@/types/prayer";
 import {
-  DEFAULT_REMINDER_MINUTES,
-  DAILY_PRAYER_FIELDS,
+  MORNING_PRAYER_FIELDS,
   FIVE_PRAYER_FIELDS,
   getNextPrayerInfo,
   formatCountdown,
@@ -25,13 +24,9 @@ type ScheduleResult = {
   nextMonthError?: string;
 };
 
-export interface PrayerPrefState {
+export interface PrayerLocation {
   provinsi: string;
   kabkota: string;
-  zonaWaktu: string;
-  bulan: number;
-  tahun: number;
-  reminderMinutes: number;
 }
 
 // Start with a stable null value during render/prerender. The real clock is
@@ -126,24 +121,21 @@ async function loadMonth(
   return days;
 }
 
-export function PrayerReminderWidget({
+export function PrayerTimesWidget({
   initialPref,
   prefOverride,
   isAuthenticated,
   initialSchedule,
-  scheduleReady,
 }: {
-  initialPref?: Partial<PrayerPrefState>;
-  prefOverride?: Partial<PrayerPrefState>;
+  initialPref?: Partial<PrayerLocation>;
+  prefOverride?: Partial<PrayerLocation>;
   isAuthenticated: boolean;
   /** Schedule already fetched by the parent (e.g. /prayer), reused to avoid a duplicate request. */
   initialSchedule?: PrayerScheduleData | null;
-  /** When the parent owns the fetch, wait for it before falling back to our own. */
-  scheduleReady?: boolean;
 }) {
   // All Hooks are unconditional and placed before every return.
   const now = useNow();
-  const [guestPref, setGuestPref] = useState<Partial<PrayerPrefState> | null | undefined>(undefined);
+  const [guestPref, setGuestPref] = useState<Partial<PrayerLocation> | null | undefined>(undefined);
   const [result, setResult] = useState<ScheduleResult | null>(null);
   const [retry, setRetry] = useState(0);
 
@@ -152,7 +144,7 @@ export function PrayerReminderWidget({
     const readPref = () => {
       try {
         const raw = localStorage.getItem(LOCAL_PREF_KEY);
-        const parsed = raw ? JSON.parse(raw) as Partial<PrayerPrefState> | null : null;
+        const parsed = raw ? JSON.parse(raw) as Partial<PrayerLocation> | null : null;
         setGuestPref(
           typeof parsed?.provinsi === "string" && parsed.provinsi &&
           typeof parsed?.kabkota === "string" && parsed.kabkota ? parsed : null
@@ -176,11 +168,6 @@ export function PrayerReminderWidget({
   const provinsi = source?.provinsi || "DKI Jakarta";
   const kabkota = source?.kabkota || "Kota Jakarta";
   const zonaWaktu = getTimezoneForProvinsi(provinsi);
-  const requestedReminder = source?.reminderMinutes;
-  const reminderMinutes =
-    typeof requestedReminder === "number" && Number.isFinite(requestedReminder)
-      ? Math.max(0, requestedReminder)
-      : DEFAULT_REMINDER_MINUTES;
 
   const today = now === null ? "" : getDateKey(new Date(now), zonaWaktu);
   const month = today.slice(0, 7);
@@ -188,16 +175,12 @@ export function PrayerReminderWidget({
   const followingMonth = tomorrowMonth !== month ? tomorrowMonth : "";
   const ready = now !== null && (isAuthenticated || guestPref !== undefined);
   const requestKey = JSON.stringify([provinsi, kabkota, month, followingMonth, retry]);
-  const ownsScheduleFetch = initialSchedule !== undefined;
   const inheritedKey = initialSchedule
     ? `${initialSchedule.tahun}-${String(initialSchedule.bulan).padStart(2, "0")}`
     : "";
 
   useEffect(() => {
     if (!ready || !month) return;
-    // /prayer already fetches this month; reuse it instead of sending a second
-    // identical POST to the same endpoint.
-    if (ownsScheduleFetch && !scheduleReady) return;
     const controller = new AbortController();
 
     const inheritedDays =
@@ -262,8 +245,6 @@ export function PrayerReminderWidget({
     month,
     followingMonth,
     requestKey,
-    ownsScheduleFetch,
-    scheduleReady,
     initialSchedule,
     inheritedKey,
   ]);
@@ -277,17 +258,6 @@ export function PrayerReminderWidget({
     () => days?.find((entry) => entry.date === today)?.day,
     [days, today]
   );
-  const displayFields = prefOverride ? DAILY_PRAYER_FIELDS : FIVE_PRAYER_FIELDS;
-  const dailyTimes = useMemo(
-    () =>
-      todaySchedule
-        ? displayFields.map((item) => ({
-            ...item,
-            time: todaySchedule[item.field] || "—",
-          }))
-        : [],
-    [displayFields, todaySchedule]
-  );
   const scheduleDays = useMemo(
     () => days?.map(({ date, day }) => ({ ...day, tanggal_lengkap: date })),
     [days]
@@ -299,15 +269,7 @@ export function PrayerReminderWidget({
         : null,
     [scheduleDays, now, zonaWaktu]
   );
-  const error = current?.error || (!todaySchedule
-    ? "Data jadwal hari ini belum tersedia."
-    : !nextPrayerInfo
-      ? current?.nextMonthError || "Jadwal salat berikutnya belum tersedia."
-      : null);
-  const pref = useMemo(
-    () => ({ provinsi, kabkota, reminderMinutes }),
-    [provinsi, kabkota, reminderMinutes]
-  );
+  const error = current?.error || (!todaySchedule ? "Data jadwal hari ini belum tersedia." : null);
 
   if (loading) {
     return (
@@ -325,7 +287,7 @@ export function PrayerReminderWidget({
     );
   }
 
-  if (error || !nextPrayerInfo) {
+  if (error || !todaySchedule) {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50/70 p-5 text-red-900 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200 space-y-3">
         <div className="flex items-start gap-2.5">
@@ -351,111 +313,95 @@ export function PrayerReminderWidget({
     );
   }
 
-  const { name: nextPrayerName, time: nextPrayerTime, remainingSeconds } = nextPrayerInfo;
+
+  const dateLabel = new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "full",
+    timeZone: "UTC",
+  }).format(new Date(today + "T12:00:00Z"));
+  const timezoneLabel = zonaWaktu === "Asia/Jayapura" ? "WIT" : zonaWaktu === "Asia/Makassar" ? "WITA" : "WIB";
 
   return (
-    <div
-      className={`rounded-2xl border p-5 transition ${
-        remainingSeconds <= pref.reminderMinutes * 60 &&
-        remainingSeconds > 0
-          ? "border-amber-300 bg-amber-50/80 dark:border-amber-700/60 dark:bg-amber-950/30"
-          : "border-border bg-card"}
-      `}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-          <span>
-            {pref.kabkota}, {pref.provinsi}
-          </span>
+    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="bg-emerald-900 px-4 py-5 text-white sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-100">
+          <p className="flex items-center gap-2">
+            <MapPin aria-hidden="true" className="size-4 shrink-0" />
+            {kabkota}, {provinsi}
+          </p>
+          <p>{dateLabel} ? {timezoneLabel}</p>
         </div>
+
+        {nextPrayerInfo ? (
+          <div className="mt-5 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium text-emerald-100">
+                {nextPrayerInfo.isTomorrow ? "Salat berikutnya ? besok" : "Salat berikutnya"}
+              </p>
+              <p className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                {nextPrayerInfo.name} <span className="whitespace-nowrap tabular-nums text-emerald-200">{nextPrayerInfo.time}</span>
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="flex items-center justify-end gap-1 text-xs text-emerald-100">
+                <Clock aria-hidden="true" className="size-3.5" />
+                Hitung mundur
+              </p>
+              <p className="mt-1 font-mono text-xl font-bold tabular-nums sm:text-3xl">
+                {formatCountdown(nextPrayerInfo.remainingSeconds)}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>{current?.nextMonthError || "Jadwal salat berikutnya belum tersedia."}</span>
+            <button type="button" className="underline" onClick={() => setRetry((value) => value + 1)}>
+              Coba lagi
+            </button>
+          </div>
+        )}
       </div>
 
-      {remainingSeconds > 0 && (
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              {remainingSeconds <= pref.reminderMinutes * 60 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                  <Bell className="h-3 w-3" />
-                  Menuju {nextPrayerName} (&le;{
-                    Math.ceil(remainingSeconds / 60)
-                  } mnt)
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  <Clock className="h-3.5 w-3.5" />
-                  Salat Berikutnya
-                </span>
-            )}
-            </div>
-            <p className="text-2xl font-extrabold tracking-tight">
-              {nextPrayerName}{" "}
-              <span className="text-emerald-700 dark:text-emerald-400">
-                {nextPrayerTime}
-              </span>
-            </p>
-          </div>
+      <div className="space-y-5 px-4 py-5 sm:px-6">
+        <section aria-label="Salat wajib hari ini">
+          <h2 className="mb-3 text-sm font-bold">Salat wajib hari ini</h2>
+          <dl className="grid grid-cols-5 gap-1.5 sm:gap-3">
+            {FIVE_PRAYER_FIELDS.map(({ field, name }) => {
+              const isNext = nextPrayerInfo?.name === name && !nextPrayerInfo.isTomorrow;
 
-          <div className="text-left sm:text-right">
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-              Hitung Mundur
-            </p>
-            <p
-              className="font-mono text-2xl font-bold tabular-nums text-foreground"
-              aria-live="off"
-            >
-              {formatCountdown(remainingSeconds)}
-            </p>
-          </div>
-        </div>
-      )}
+              return (
+                <div key={field} className={
+                  "min-w-0 rounded-xl border px-1 py-2.5 text-center sm:px-3 " +
+                  (isNext
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100"
+                    : "border-border bg-background")
+                }>
+                  <dt className="text-[11px] sm:text-xs">{name}</dt>
+                  <dd className="mt-1 text-sm font-bold tabular-nums sm:text-lg">{todaySchedule[field] || "?"}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
 
-      {remainingSeconds <= 0 && (
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-1 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">
-              <Bell className="h-3 w-3" />
-              Waktunya {nextPrayerName}!
-            </div>
-            <p className="text-2xl font-extrabold tracking-tight">
-              {nextPrayerName}{" "}
-              <span className="text-emerald-700 dark:text-emerald-400">
-                {nextPrayerTime}
-              </span>
-            </p>
-          </div>
-
-          <div className="text-left sm:text-right">
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-              Sudah waktunya
-            </p>
-            <p
-              className="font-mono text-2xl font-bold tabular-nums text-foreground"
-              aria-live="off"
-            >
-              00:00
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className={"mt-5 grid grid-cols-2 gap-2.5 " + (prefOverride ? "sm:grid-cols-4 lg:grid-cols-7" : "sm:grid-cols-5")}>
-        {dailyTimes.map((item) => {
-          return (
-            <div
-              key={item.name}
-              className="rounded-xl border p-3 text-center">
-              <p className="text-xs font-medium text-muted-foreground">
-                {item.name}
-              </p>
-              <p className="mt-1 text-base font-bold tabular-nums">
-                {item.time}
-              </p>
-              {"description" in item && <p className="text-[11px] text-muted-foreground">{item.description}</p>}
-            </div>
-          );
-        })}
+        {prefOverride && (
+          <section aria-label="Syuruq dan Dhuha">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold">
+              <Sunrise aria-hidden="true" className="size-4 text-amber-600 dark:text-amber-400" />
+              Syuruq dan Dhuha
+            </h2>
+            <dl className="grid grid-cols-2 gap-2 sm:gap-3">
+              {MORNING_PRAYER_FIELDS.map(({ field, name, description }) => (
+                <div key={field} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-border bg-background px-3 py-2.5 sm:px-4">
+                  <dt>
+                    <span className="block text-sm font-semibold">{name}</span>
+                    <span className="block text-[11px] text-muted-foreground sm:text-xs">{description}</span>
+                  </dt>
+                  <dd className="text-base font-bold tabular-nums sm:text-lg">{todaySchedule[field] || "?"}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
       </div>
     </div>
   );

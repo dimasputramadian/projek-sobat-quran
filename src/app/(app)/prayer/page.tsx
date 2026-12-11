@@ -33,7 +33,6 @@ async function PrayerPageContent() {
     ? {
         provinsi: prayerPreference.provinsi,
         kabkota: prayerPreference.kabkota,
-        reminderMinutes: prayerPreference.reminder_minutes,
       }
     : undefined;
 

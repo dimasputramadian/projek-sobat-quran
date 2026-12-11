@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_REMINDER_MINUTES,
   findDaySchedule,
   formatCountdown,
   getDateKey,
@@ -133,14 +132,6 @@ describe("getNextPrayerInfo", () => {
     expect(getNextPrayerInfo([], new Date(), tz)).toBeNull();
   });
 
-  it("isWithinReminder default 60 menit", () => {
-    expect(DEFAULT_REMINDER_MINUTES).toBe(60);
-    // 30 menit sebelum Dzuhur
-    const now = new Date("2026-12-01T04:30:00Z"); // 11:30 WIB
-    const next = getNextPrayerInfo(jadwal, now, tz);
-    expect(next?.name).toBe("Zuhur");
-    expect(next?.isWithinReminder).toBe(true);
-  });
 });
 
 describe("formatCountdown", () => {

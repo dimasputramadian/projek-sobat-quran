@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     template: "%s | Sobat Quran",
   },
   description:
-    "Web app edukasi Al-Qur'an, murattal, tafsir, dan pengingat waktu salat untuk remaja Indonesia.",
+    "Web app edukasi Al-Qur'an, murattal, tafsir, dan jadwal salat untuk remaja Indonesia.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

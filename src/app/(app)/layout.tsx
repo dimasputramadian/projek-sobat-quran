@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { PrayerPushListener } from "@/components/prayer/PrayerPushListener";
 import { connection } from "next/server";
 import { AppShell, type ShellUser } from "@/components/layout/AppShell";
 import { createClient } from "@/lib/supabase/server";
@@ -38,7 +37,6 @@ async function ShellWithAuth({ children }: { children: React.ReactNode }) {
 
   return (
     <AppShell user={shellUser}>
-      {shellUser && <PrayerPushListener userId={shellUser.id} />}
       {children}
     </AppShell>
   );

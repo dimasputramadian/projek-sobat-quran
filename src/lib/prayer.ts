@@ -9,10 +9,6 @@ import type {
 // konsisten. Semua fungsi pure (tak membaca jam sistem sendiri; `now` wajib
 // diberikan) agar aman dipakai di SSR + client + test.
 
-// Default reminder selaras PRD + DB (prayer_preferences.reminder_minutes
-// default 60, check 5..180).
-export const DEFAULT_REMINDER_MINUTES = 60;
-
 export const FIVE_PRAYER_FIELDS = [
   { name: "Subuh", field: "subuh" },
   { name: "Zuhur", field: "dzuhur" },
@@ -21,10 +17,14 @@ export const FIVE_PRAYER_FIELDS = [
   { name: "Isya", field: "isya" },
 ] as const;
 
+export const MORNING_PRAYER_FIELDS = [
+  { name: "Syuruq", field: "terbit", description: "Matahari terbit" },
+  { name: "Dhuha", field: "dhuha", description: "Salat sunah pagi" },
+] as const;
+
 export const DAILY_PRAYER_FIELDS = [
   FIVE_PRAYER_FIELDS[0],
-  { name: "Syuruq", field: "terbit", description: "Matahari terbit" },
-  { name: "Dhuha", field: "dhuha", description: "Waktu salat sunnah Dhuha" },
+  ...MORNING_PRAYER_FIELDS,
   ...FIVE_PRAYER_FIELDS.slice(1),
 ] as const;
 
@@ -174,8 +174,7 @@ export function getFivePrayersFromDay(day: PrayerScheduleDay): PrayerTimeItem[] 
 export function getNextPrayerInfo(
   jadwal: PrayerScheduleDay[],
   now: Date,
-  timezone: string,
-  reminderMinutes = DEFAULT_REMINDER_MINUTES
+  timezone: string
 ): NextPrayerInfo | null {
   const todayKey = getDateKey(now, timezone);
   const tomorrowKey = getTomorrowDate(todayKey);
@@ -187,7 +186,6 @@ export function getNextPrayerInfo(
 
   const currentMs = now.getTime();
   const currentSecond = Math.floor(currentMs / 1000) * 1000;
-  const reminderMs = Math.max(0, reminderMinutes) * 60 * 1000;
 
   const candidates = [
     { dateKey: todayKey, day: todaySchedule, isTomorrow: false },
@@ -215,7 +213,6 @@ export function getNextPrayerInfo(
         targetDate,
         remainingSeconds: Math.max(0, Math.ceil((targetMs - currentMs) / 1000)),
         isTomorrow: candidate.isTomorrow,
-        isWithinReminder: targetMs - currentMs <= reminderMs,
       };
     }
   }

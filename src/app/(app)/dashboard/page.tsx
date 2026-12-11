@@ -12,7 +12,7 @@
     } from "lucide-react";
     import { type ShellUser } from "@/components/layout/AppShell";
     import { AvatarSvg } from "@/components/brand/Avatars";
-    import { PrayerReminderWidget } from "@/components/prayer/PrayerReminderWidget";
+    import { PrayerTimesWidget } from "@/components/prayer/PrayerTimesWidget";
     import { InstallPwaCard } from "@/components/pwa/PwaRegister";
     import { createClient } from "@/lib/supabase/server";
     import { getCurrentUserContext } from "@/lib/supabase/queries";
@@ -86,16 +86,14 @@
     )}
     </section>
 
-    {/* Smart Prayer Reminder Widget */}
-    <section aria-label="Pengingat Waktu Salat">
-    <PrayerReminderWidget
+    <section aria-label="Jadwal Salat">
+    <PrayerTimesWidget
       isAuthenticated={Boolean(ctx.user)}
       initialPref={
         ctx.prayerPreference
           ? {
               provinsi: ctx.prayerPreference.provinsi,
               kabkota: ctx.prayerPreference.kabkota,
-              reminderMinutes: ctx.prayerPreference.reminder_minutes,
             }
           : undefined
       }

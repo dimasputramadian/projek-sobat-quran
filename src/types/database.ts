@@ -32,9 +32,6 @@ export interface PrayerPreference {
   user_id: string;
   provinsi: string;
   kabkota: string;
-  reminder_minutes: number;
-  prayer_reminder_enabled: boolean;
-  dhuha_reminder_enabled: boolean;
   updated_at: string;
 }
 

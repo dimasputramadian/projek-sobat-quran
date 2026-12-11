@@ -3,7 +3,6 @@ import { connection } from "next/server";
 
 import { AvatarSvg } from "@/components/brand/Avatars";
 import SettingsForm from "@/components/settings/SettingsForm";
-import { PrayerReminderSettings } from "@/components/settings/PrayerReminderSettings";
 import { LogoutButton } from "@/components/settings/LogoutButton";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserContext } from "@/lib/supabase/queries";
@@ -80,8 +79,6 @@ async function SettingsPageContent() {
                 : null
             }
           />
-
-          <PrayerReminderSettings preference={ctx.prayerPreference} />
 
           <LogoutButton />
         </>

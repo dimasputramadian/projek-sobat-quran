@@ -69,5 +69,4 @@ export const readingProgressSchema = z.object({
 export const prayerPreferenceSchema = z.object({
   provinsi: z.string().trim().min(2).max(100),
   kabkota: z.string().trim().min(2).max(100),
-  reminder_minutes: z.number().int().min(5).max(180),
 });

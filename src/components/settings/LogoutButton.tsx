@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { disablePrayerPush } from "@/lib/push-device";
 import { createClient } from "@/lib/supabase/client";
 import { RENUNGAN_SHOWN_SESSION_KEY } from "@/components/reflection/RenunganSejenakModal";
 
@@ -21,7 +20,6 @@ export function LogoutButton() {
     setError(null);
     setLoading(true);
     try {
-      await disablePrayerPush().catch(() => undefined);
       const { error: signOutError } = await supabase.auth.signOut({
         scope: "local",
       });

@@ -108,7 +108,7 @@ export default function LandingPage() {
 
               <p className="max-w-xl text-base text-slate-600 dark:text-slate-300 sm:text-lg leading-relaxed">
                 Nikmati mushaf digital yang bersih, murattal qari pilihan,
-                tafsir ringkas, dan pengingat jadwal salat sesuai kota kamu.
+                tafsir ringkas, dan jadwal salat sesuai kota kamu.
                 Gratis dipakai langsung atau masuk untuk sinkronisasi progres.
               </p>
 
@@ -195,7 +195,7 @@ export default function LandingPage() {
             </div>
             <div className="rounded-2xl border border-border bg-card p-5 space-y-2">
               <Clock className="h-6 w-6 text-amber-500" />
-              <h2 className="text-base font-bold">Smart Prayer Reminder</h2>
+              <h2 className="text-base font-bold">Jadwal Salat</h2>
               <p className="text-sm text-muted-foreground">
                 Jadwal 5 waktu salat resmi per kabupaten/kota Indonesia lengkap
                 dengan hitung mundur menuju waktu salat berikutnya.

@@ -8,7 +8,7 @@
   "background_color": "#F8FAFC",
   "theme_color": "#047857",
   "orientation": "portrait-primary",
-  "description": "Web app edukasi Al-Qur'an, murattal, tafsir, dan pengingat waktu salat untuk remaja Indonesia",
+  "description": "Web app edukasi Al-Qur'an, murattal, tafsir, dan jadwal salat untuk remaja Indonesia",
   "icons": [
     {
       "src": "/icons/icon-192x192.png",
