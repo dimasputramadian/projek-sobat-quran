@@ -43,6 +43,8 @@ Jadwal dari [EQuran.id](https://equran.id/apidev/shalat) menampilkan lima salat 
 
 Perangkat yang memilih **Aktifkan pengingat** menerima hingga dua notifikasi per hari, dengan jadwal awal pukul 09.00 dan 20.00 WIB (UTC+7). Pengguna yang sudah masuk dapat mengubah kedua jam di **Profil & Pengaturan**. Jadwal disimpan per perangkat. Ketuk notifikasi untuk membuka daftar surah.
 
+Untuk memeriksa perangkat yang sedang dipakai tanpa menunggu jadwal, masuk ke akun, buka **Profil & Pengaturan**, aktifkan pengingat, lalu tekan **Kirim notifikasi uji ke perangkat ini**. Uji ini hanya memakai subscription browser tersebut dan tidak mengubah jadwal maupun klaim pengiriman harian. Jika layanan push menyatakan subscription kedaluwarsa, row yang cocok dihapus dan pengingat perlu diaktifkan kembali.
+
 1. Terapkan migrasi yang masih tertunda di proyek Supabase produksi melalui SQL Editor atau alur migrasi proyek. Untuk pengingat, urutannya [016](supabase/migrations/016_retire_prayer_notifications.sql), [017](supabase/migrations/017_quran_daily_reminder.sql), lalu [018](supabase/migrations/018_quran_reminder_schedule.sql). Migrasi 018 memberi perangkat yang sudah aktif jadwal awal dan mempertahankan riwayat pengiriman jadwal pertama.
 2. Di Vercel → Settings → Environment Variables → Production, isi variabel berikut. Jika perlu membuat pasangan kunci, jalankan `npx web-push generate-vapid-keys`. Simpan pasangan yang sama untuk deploy berikutnya.
 

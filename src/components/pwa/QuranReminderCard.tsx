@@ -134,6 +134,8 @@ export function QuranReminderCard({ editTimes = false }: { editTimes?: boolean }
       const existing = usesKey(subscription, key) ? subscription : null;
       if (subscription && !existing) {
         if (!await subscription.unsubscribe()) throw new Error("Langganan lama masih aktif");
+        // The browser no longer owns this push endpoint; remove its old row.
+        await subscriptionRequest(subscription, "DELETE");
         setSubscription(null);
       }
 
@@ -178,6 +180,33 @@ export function QuranReminderCard({ editTimes = false }: { editTimes?: boolean }
       setMessage("Jam pengingat disimpan di perangkat ini.");
     } catch {
       setMessage("Jam pengingat belum tersimpan. Coba lagi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function testReminder() {
+    if (!subscription || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/quran-reminder/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subscription.toJSON()),
+      });
+      if (response.status === 410) {
+        await subscription.unsubscribe();
+        setSubscription(null);
+        setTimes(null);
+        setMessage("Subscription lama sudah kedaluwarsa. Aktifkan pengingat lagi di perangkat ini.");
+      } else if (response.ok) {
+        setMessage("Push uji diterima layanan browser. Periksa notifikasi perangkat ini.");
+      } else {
+        setMessage("Push uji gagal. Pastikan sudah login dan izin notifikasi aktif.");
+      }
+    } catch {
+      setMessage("Push uji gagal. Coba lagi.");
     } finally {
       setBusy(false);
     }
@@ -249,6 +278,12 @@ export function QuranReminderCard({ editTimes = false }: { editTimes?: boolean }
             Pilih menit kelipatan lima. Pengaturan berlaku di perangkat ini.
           </p>
         </form>
+      )}
+      {editTimes && active && (
+        <button type="button" onClick={() => void testReminder()} disabled={busy}
+          className="mt-3 rounded-lg border border-border px-3 py-2 text-xs font-semibold transition hover:bg-muted disabled:opacity-50">
+          Kirim notifikasi uji ke perangkat ini
+        </button>
       )}
       {message && <p role="status" className="mt-2 text-xs text-muted-foreground">{message}</p>}
     </div>

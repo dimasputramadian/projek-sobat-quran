@@ -26,10 +26,28 @@ async function updateSubscription(request: Request, method: "PUT" | "POST" | "PA
   }
 
   const columns = "first_reminder_minute,second_reminder_minute";
-  const { data, error } = method === "PATCH" && times
-    ? await devices.update({ first_reminder_minute: times[0], second_reminder_minute: times[1] })
-      .match(credentials).select(columns).maybeSingle()
-    : await devices.select(columns).match(credentials).maybeSingle();
+  if (method === "PATCH" && times) {
+    // Clear only changed slots. The old date claim belongs to the old time,
+    // and must not suppress a new occurrence on the same WIB day.
+    const { data: previous, error: readError } = await devices.select(columns).match(credentials).maybeSingle();
+    if (readError) return new Response(null, { status: 503 });
+    if (!previous) return new Response(null, { status: 404 });
+    const changed = {
+      first_reminder_minute: times[0],
+      second_reminder_minute: times[1],
+      ...(previous.first_reminder_minute !== times[0] ? { last_attempted_on: null } : {}),
+      ...(previous.second_reminder_minute !== times[1] ? { second_last_attempted_on: null } : {}),
+    };
+    const { data, error } = await devices.update(changed).match(credentials)
+      .eq("first_reminder_minute", previous.first_reminder_minute)
+      .eq("second_reminder_minute", previous.second_reminder_minute)
+      .select(columns).maybeSingle();
+    if (error) return new Response(null, { status: 503 });
+    // Concurrent schedule changes require a retry instead of claiming success.
+    if (!data) return new Response(null, { status: 409 });
+    return Response.json({ times: [data.first_reminder_minute, data.second_reminder_minute] });
+  }
+  const { data, error } = await devices.select(columns).match(credentials).maybeSingle();
   if (error) return new Response(null, { status: 503 });
   if (!data) return new Response(null, { status: 404 });
   return Response.json({ times: [data.first_reminder_minute, data.second_reminder_minute] });

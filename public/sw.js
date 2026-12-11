@@ -184,7 +184,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification("Sudah baca Al-Qur’an hari ini?", {
     body: "Jangan lupa baca Al-Qur’an yaa.",
     icon: "/icons/icon-192x192.png?v=2",
-    tag: "quran-reminder-" + payload.date + (payload.slot === 2 ? "-2" : ""),
+    tag: payload.test === true ? "quran-reminder-test" :
+      "quran-reminder-" + payload.date + (payload.slot === 2 ? "-2" : ""),
     data: { type: QURAN_REMINDER_TYPE },
   }));
 });
