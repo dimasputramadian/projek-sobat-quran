@@ -1,6 +1,10 @@
 import { z } from "zod";
+import { QURAN_REMINDER_INTERVAL } from "./quran-reminder-schedule";
 
 export const QURAN_REMINDER_TABLE = "quran_reminder_devices";
+const MINUTE_MS = 60_000;
+const WIB_OFFSET_MS = 7 * 60 * MINUTE_MS;
+const REMINDER_WINDOW_MS = 15 * MINUTE_MS;
 
 // Only send to known browser push services.
 const pushEndpoint = z.string().max(2048).refine((endpoint) => {
@@ -27,13 +31,24 @@ export const quranSubscriptionSchema = z.object({
   }),
 });
 
-export function getQuranReminderWindow(now: Date) {
-  // 09:00 WIB is 02:00 UTC year-round. Retries and queued deliveries expire at 09:15 WIB.
-  if (now.getUTCHours() !== 2 || now.getUTCMinutes() >= 15) return null;
-  return {
-    date: now.toISOString().slice(0, 10),
-    expiresAt: Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 2, 15),
-  };
+const reminderMinute = z.number().int().min(0).max(1439).multipleOf(QURAN_REMINDER_INTERVAL);
+
+export const quranReminderTimesSchema = z.tuple([reminderMinute, reminderMinute])
+  .refine(([first, second]) => first !== second)
+  .transform(([first, second]): [number, number] => [Math.min(first, second), Math.max(first, second)]);
+
+export function getQuranReminderWindows(now: Date) {
+  const intervalMs = QURAN_REMINDER_INTERVAL * MINUTE_MS;
+  const currentTick = Math.floor(now.getTime() / intervalMs) * intervalMs;
+  return Array.from({ length: REMINDER_WINDOW_MS / intervalMs }, (_, index) => {
+    const scheduledAt = currentTick - index * intervalMs;
+    const wib = new Date(scheduledAt + WIB_OFFSET_MS);
+    return {
+      date: wib.toISOString().slice(0, 10),
+      minute: wib.getUTCHours() * 60 + wib.getUTCMinutes(),
+      expiresAt: scheduledAt + REMINDER_WINDOW_MS,
+    };
+  });
 }
 
 export function getQuranPushFailureAction(status?: number) {

@@ -612,7 +612,7 @@ export function SurahReaderClient({
 
               {/* Teks Arab (tidak dimodifikasi) */}
               <p className={`font-arabic text-right text-foreground ${activeFontClass}`}>
-                {ayat.teksArab}
+                <span className="cursor-pointer">{ayat.teksArab}</span>
               </p>
 
               {showLatin && (

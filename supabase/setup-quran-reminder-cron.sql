@@ -3,7 +3,7 @@ create extension if not exists http with schema extensions;
 
 select cron.schedule(
   'sobatquran-daily-quran-reminder',
-  '0,5,10 2 * * *',
+  '*/5 * * * *',
   $job$
     do $run$
     declare

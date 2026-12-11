@@ -41,9 +41,9 @@ Jadwal dari [EQuran.id](https://equran.id/apidev/shalat) menampilkan lima salat 
 
 ## Pengingat baca Al-Qur’an
 
-Perangkat yang memilih **Aktifkan pengingat** menerima maksimal satu notifikasi per hari pukul 09.00 WIB (UTC+7), selama browser dan sistem mengizinkan. Ketuk notifikasi untuk membuka daftar surah. Pengingat tersedia untuk tamu dan pengguna yang sudah login.
+Perangkat yang memilih **Aktifkan pengingat** menerima hingga dua notifikasi per hari, dengan jadwal awal pukul 09.00 dan 20.00 WIB (UTC+7). Pengguna yang sudah masuk dapat mengubah kedua jam di **Profil & Pengaturan**. Jadwal disimpan per perangkat. Ketuk notifikasi untuk membuka daftar surah.
 
-1. Di proyek Supabase produksi, jalankan isi [migrasi 016](supabase/migrations/016_retire_prayer_notifications.sql) jika belum diterapkan, lalu isi [migrasi 017](supabase/migrations/017_quran_daily_reminder.sql). Jalankan lewat SQL Editor atau alur migrasi yang sudah dipakai proyek.
+1. Terapkan migrasi yang masih tertunda di proyek Supabase produksi melalui SQL Editor atau alur migrasi proyek. Untuk pengingat, urutannya [016](supabase/migrations/016_retire_prayer_notifications.sql), [017](supabase/migrations/017_quran_daily_reminder.sql), lalu [018](supabase/migrations/018_quran_reminder_schedule.sql). Migrasi 018 memberi perangkat yang sudah aktif jadwal awal dan mempertahankan riwayat pengiriman jadwal pertama.
 2. Di Vercel → Settings → Environment Variables → Production, isi variabel berikut. Jika perlu membuat pasangan kunci, jalankan `npx web-push generate-vapid-keys`. Simpan pasangan yang sama untuk deploy berikutnya.
 
    | Variabel | Nilai |
@@ -54,5 +54,5 @@ Perangkat yang memilih **Aktifkan pengingat** menerima maksimal satu notifikasi 
    | `QURAN_CRON_SECRET` | String acak, misalnya output `node -p "require('node:crypto').randomBytes(32).toString('hex')"` |
    | `SUPABASE_SERVICE_ROLE_KEY` | Service role key Supabase produksi yang dipakai server |
 
-3. Deploy perubahan. Di Supabase → Integrations → Cron, aktifkan `pg_cron`. Di **Vault**, simpan `sobatquran_quran_origin` dengan nilai `https://projek-sobat-quran.vercel.app` dan `sobatquran_quran_cron_secret` dengan nilai `QURAN_CRON_SECRET` yang sama persis. Lalu jalankan isi [skrip cron Al-Qur’an](supabase/setup-quran-reminder-cron.sql) di SQL Editor.
-4. Cek riwayat job `sobatquran-daily-quran-reminder` dan log Vercel pukul 09.00 WIB. Putaran 09.05 dan 09.10 WIB hanya mencoba perangkat yang belum diproses atau mendapat penolakan sementara. Vercel menghitung `sent` saat layanan push menerima pesan. Pastikan tampil di satu perangkat yang sudah mengaktifkan pengingat. Di iPhone dan iPad, buka aplikasi dari ikon di Layar Utama sebelum mengaktifkannya.
+3. Deploy aplikasi. Untuk instalasi baru, aktifkan `pg_cron` di Supabase → Integrations → Cron. Di **Vault**, simpan `sobatquran_quran_origin` dengan nilai origin HTTPS aplikasi dan `sobatquran_quran_cron_secret` dengan nilai `QURAN_CRON_SECRET` yang sama. Setelah deploy, jalankan [skrip cron Al-Qur’an](supabase/setup-quran-reminder-cron.sql) di SQL Editor untuk menjadwalkan job setiap lima menit. Instalasi yang sudah aktif bisa memakai env dan secret Vault yang sama.
+4. Cek riwayat job `sobatquran-daily-quran-reminder` dan log Vercel. Cron bisa mencoba lagi dalam 15 menit setelah jam yang dipilih. Vercel menghitung `sent` saat layanan push menerima pesan. Uji kedua jam pada satu perangkat yang sudah membuka versi aplikasi terbaru dan mengaktifkan pengingat. Di iPhone dan iPad, buka aplikasi dari ikon di Layar Utama sebelum mengaktifkannya.

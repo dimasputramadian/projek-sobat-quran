@@ -2,20 +2,32 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import webPush from "web-push";
 import {
   getQuranPushFailureAction,
-  getQuranReminderWindow,
+  getQuranReminderWindows,
   QURAN_REMINDER_TABLE,
   quranSubscriptionSchema,
 } from "./quran-reminder";
 
-type Device = { id: string; endpoint: string; p256dh: string; auth: string };
+type Device = {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  first_reminder_minute: number;
+  second_reminder_minute: number;
+  last_attempted_on: string | null;
+  second_last_attempted_on: string | null;
+};
 type Vapid = { publicKey: string; privateKey: string; subject: string };
-type ReminderWindow = NonNullable<ReturnType<typeof getQuranReminderWindow>>;
+type ReminderWindow = ReturnType<typeof getQuranReminderWindows>[number];
 
-function availableOn(date: string) {
-  return "last_attempted_on.is.null,last_attempted_on.lt." + date;
-}
+const slots = [
+  { number: 1, minuteColumn: "first_reminder_minute", claimColumn: "last_attempted_on" },
+  { number: 2, minuteColumn: "second_reminder_minute", claimColumn: "second_last_attempted_on" },
+] as const;
+type Slot = (typeof slots)[number];
 
-async function sendToDevice(db: SupabaseClient, device: Device, window: ReminderWindow, vapid: Vapid) {
+async function sendToDevice(db: SupabaseClient, device: Device, slot: Slot, window: ReminderWindow, vapid: Vapid) {
+  if (window.expiresAt - Date.now() < 1000) return false;
   const { id, endpoint, p256dh, auth } = device;
   const subscription = quranSubscriptionSchema.safeParse({ endpoint, keys: { p256dh, auth } });
   if (!subscription.success) {
@@ -25,9 +37,12 @@ async function sendToDevice(db: SupabaseClient, device: Device, window: Reminder
   }
 
   // A single conditional update prevents overlapping cron runs from both sending.
-  const { data: claimed, error: claimError } = await db.from(QURAN_REMINDER_TABLE)
-    .update({ last_attempted_on: window.date }).eq("id", id)
-    .or(availableOn(window.date)).select("id").maybeSingle();
+  const previousClaim = device[slot.claimColumn];
+  const claim = db.from(QURAN_REMINDER_TABLE).update({ [slot.claimColumn]: window.date })
+    .eq("id", id).eq(slot.minuteColumn, window.minute);
+  const { data: claimed, error: claimError } = await (previousClaim === null
+    ? claim.is(slot.claimColumn, null)
+    : claim.eq(slot.claimColumn, previousClaim)).select("id").maybeSingle();
   if (claimError) throw claimError;
   if (!claimed) return false;
 
@@ -38,12 +53,13 @@ async function sendToDevice(db: SupabaseClient, device: Device, window: Reminder
     await webPush.sendNotification(subscription.data, JSON.stringify({
       type: "quran-daily-reminder",
       date: window.date,
+      slot: slot.number,
       expiresAt: window.expiresAt,
     }), {
       vapidDetails: vapid,
       timeout: 6000,
       TTL: ttl,
-      topic: "quran-" + window.date,
+      topic: "quran-" + window.date + (slot.number === 2 ? "-2" : ""),
     });
     return true;
   } catch (error) {
@@ -58,8 +74,8 @@ async function sendToDevice(db: SupabaseClient, device: Device, window: Reminder
       return false;
     }
     if (action === "retry") {
-      const { error: releaseError } = await devices.update({ last_attempted_on: null })
-        .eq("id", id).eq("last_attempted_on", window.date);
+      const { error: releaseError } = await devices.update({ [slot.claimColumn]: previousClaim })
+        .eq("id", id).eq(slot.claimColumn, window.date);
       if (releaseError) throw releaseError;
     }
     // Keep the claim when the push service may have accepted a timed-out request.
@@ -67,20 +83,33 @@ async function sendToDevice(db: SupabaseClient, device: Device, window: Reminder
   }
 }
 
-export async function runQuranReminderScheduler(db: SupabaseClient, vapid: Vapid, window: ReminderWindow) {
+async function sendDueSlot(
+  db: SupabaseClient,
+  vapid: Vapid,
+  slot: Slot,
+  windows: ReminderWindow[],
+  stopAt: number,
+) {
   const result = { sent: 0, errors: 0, paused: false };
-  const stopAt = Math.min(Date.now() + 48_000, window.expiresAt);
+  const date = windows[0].date;
+  const byMinute = new Map(windows.map((window) => [window.minute, window]));
   const batchSize = 20;
   let cursor: string | undefined;
 
   while (Date.now() < stopAt) {
-    let query = db.from(QURAN_REMINDER_TABLE).select("id,endpoint,p256dh,auth")
-      .or(availableOn(window.date)).order("id").limit(batchSize);
+    let query = db.from(QURAN_REMINDER_TABLE)
+      .select(`id,endpoint,p256dh,auth,${slot.minuteColumn},${slot.claimColumn}`)
+      .in(slot.minuteColumn, [...byMinute.keys()])
+      .or(`${slot.claimColumn}.is.null,${slot.claimColumn}.lt.${date}`)
+      .order("id").limit(batchSize);
     if (cursor) query = query.gt("id", cursor);
 
     const { data, error } = await query.returns<Device[]>();
     if (error) throw error;
-    const outcomes = await Promise.allSettled(data.map((device) => sendToDevice(db, device, window, vapid)));
+    const outcomes = await Promise.allSettled(data.map((device) => {
+      const window = byMinute.get(device[slot.minuteColumn]);
+      return window ? sendToDevice(db, device, slot, window, vapid) : false;
+    }));
     for (const outcome of outcomes) {
       if (outcome.status === "rejected") result.errors++;
       else if (outcome.value) result.sent++;
@@ -91,4 +120,30 @@ export async function runQuranReminderScheduler(db: SupabaseClient, vapid: Vapid
   }
 
   return { ...result, paused: true };
+}
+
+export async function runQuranReminderScheduler(db: SupabaseClient, vapid: Vapid) {
+  const now = Date.now();
+  const byDate = new Map<string, ReminderWindow[]>();
+  for (const window of getQuranReminderWindows(new Date(now))) {
+    const windows = byDate.get(window.date);
+    if (windows) windows.push(window);
+    else byDate.set(window.date, [window]);
+  }
+  const outcomes = await Promise.allSettled([...byDate.values()].flatMap((windows) => {
+    const stopAt = Math.min(now + 48_000, windows[0].expiresAt);
+    return slots.map((slot) => sendDueSlot(db, vapid, slot, windows, stopAt));
+  }));
+
+  const result = { sent: 0, errors: 0, paused: false };
+  for (const outcome of outcomes) {
+    if (outcome.status === "rejected") {
+      result.errors++;
+      continue;
+    }
+    result.sent += outcome.value.sent;
+    result.errors += outcome.value.errors;
+    result.paused ||= outcome.value.paused;
+  }
+  return result;
 }

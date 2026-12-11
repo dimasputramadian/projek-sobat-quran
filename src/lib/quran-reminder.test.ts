@@ -3,10 +3,11 @@ import { runInNewContext } from "node:vm";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import webPush from "web-push";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getQuranReminderWindow, quranSubscriptionSchema } from "./quran-reminder";
+import { getQuranReminderWindows, quranReminderTimesSchema, quranSubscriptionSchema } from "./quran-reminder";
 import { runQuranReminderScheduler } from "./quran-reminder-scheduler";
 
 const morning = new Date("2026-12-12T09:00:00+07:00");
+const evening = new Date("2026-12-12T20:00:00+07:00");
 const device = {
   id: "device",
   endpoint: "https://fcm.googleapis.com/fcm/send/example",
@@ -15,36 +16,54 @@ const device = {
 };
 const vapid = { publicKey: "public", privateKey: "private", subject: "mailto:test@example.com" };
 
-function createMemoryDatabase(): SupabaseClient {
-  let lastAttemptedOn: string | null = null;
-  const list = {
-    or: () => list,
-    order: () => list,
-    limit: () => list,
-    returns: async () => ({ data: lastAttemptedOn ? [] : [device], error: null }),
-  };
-  return {
-    from: () => ({
-      select: () => list,
-      update: ({ last_attempted_on }: { last_attempted_on: string | null }) => {
-        const update = {
-          eq: () => update,
-          or: () => update,
-          select: () => update,
-          maybeSingle: async () => {
-            if (lastAttemptedOn) return { data: null, error: null };
-            lastAttemptedOn = last_attempted_on;
-            return { data: { id: device.id }, error: null };
-          },
-          then: (resolve: (result: { error: null }) => unknown) => {
-            lastAttemptedOn = last_attempted_on;
-            return resolve({ error: null });
-          },
-        };
-        return update;
+function createMemoryDatabase(schedules = [{ first: 540, second: 1200 }]): SupabaseClient {
+  type Row = Record<string, string | number | null>;
+  const rows: Row[] = schedules.map(({ first, second }, index) => ({
+    ...device,
+    id: String(index),
+    endpoint: device.endpoint + index,
+    first_reminder_minute: first,
+    second_reminder_minute: second,
+    last_attempted_on: null,
+    second_last_attempted_on: null,
+  }));
+
+  function query(changes?: Row) {
+    const filters: ((row: Row) => boolean)[] = [];
+    const execute = () => {
+      const matches = rows.filter((row) => filters.every((filter) => filter(row)));
+      return { data: matches.map((row) => ({ ...Object.assign(row, changes) })), error: null };
+    };
+    const chain = {
+      eq: (column: string, value: Row[string]) => {
+        filters.push((row) => row[column] === value);
+        return chain;
       },
-    }),
-  } as unknown as SupabaseClient;
+      in: (column: string, values: number[]) => {
+        filters.push((row) => values.includes(Number(row[column])));
+        return chain;
+      },
+      or: (expression: string) => {
+        const [column, , date] = expression.split(",")[1].split(".");
+        filters.push((row) => row[column] === null || String(row[column]) < date);
+        return chain;
+      },
+      order: () => chain,
+      limit: () => chain,
+      select: () => chain,
+      is: (column: string, value: null) => chain.eq(column, value),
+      returns: async () => execute(),
+      maybeSingle: async () => ({ data: execute().data[0] ?? null, error: null }),
+      then: (resolve: (result: ReturnType<typeof execute>) => unknown) => resolve(execute()),
+    };
+    return chain;
+  }
+
+  const table = {
+    select: () => query(),
+    update: (changes: Row) => query(changes),
+  };
+  return { from: () => table } as unknown as SupabaseClient;
 }
 
 afterEach(() => {
@@ -54,12 +73,29 @@ afterEach(() => {
 
 describe("daily Quran reminder", () => {
   it("opens the send window at 09:00 WIB and expires it at 09:15 WIB", () => {
-    expect(getQuranReminderWindow(new Date(morning.getTime() - 1))).toBeNull();
-    expect(getQuranReminderWindow(morning)).toEqual({
+    expect(getQuranReminderWindows(new Date(morning.getTime() - 1)).map(({ minute }) => minute)).not.toContain(540);
+    expect(getQuranReminderWindows(morning)[0]).toEqual({
       date: "2026-12-12",
+      minute: 540,
       expiresAt: Date.parse("2026-12-12T09:15:00+07:00"),
     });
-    expect(getQuranReminderWindow(new Date("2026-12-12T09:15:00+07:00"))).toBeNull();
+    expect(getQuranReminderWindows(new Date("2026-12-12T09:15:00+07:00")).map(({ minute }) => minute)).not.toContain(540);
+  });
+
+  it("validates, sorts and rejects duplicate schedule times", () => {
+    expect(quranReminderTimesSchema.parse([1200, 540])).toEqual([540, 1200]);
+    for (const times of [[540, 540], [541, 1200], [-5, 540], [540, 1440], [540]]) {
+      expect(quranReminderTimesSchema.safeParse(times).success).toBe(false);
+    }
+  });
+
+  it("keeps late-night retries on their WIB date after midnight", () => {
+    const midnight = new Date("2026-12-13T00:00:00+07:00");
+    expect(getQuranReminderWindows(midnight).map(({ minute, date }) => [minute, date])).toEqual([
+      [0, "2026-12-13"],
+      [1435, "2026-12-12"],
+      [1430, "2026-12-12"],
+    ]);
   });
 
   it("accepts browser push endpoints and rejects other request destinations", () => {
@@ -77,15 +113,34 @@ describe("daily Quran reminder", () => {
     vi.setSystemTime(morning);
     const send = vi.spyOn(webPush, "sendNotification").mockResolvedValue({ statusCode: 201, body: "", headers: {} });
     const db = createMemoryDatabase();
-    const window = getQuranReminderWindow(morning)!;
     const runs = await Promise.all([
-      runQuranReminderScheduler(db, vapid, window),
-      runQuranReminderScheduler(db, vapid, window),
+      runQuranReminderScheduler(db, vapid),
+      runQuranReminderScheduler(db, vapid),
     ]);
     expect(runs.reduce((count, run) => count + run.sent, 0)).toBe(1);
-    expect((await runQuranReminderScheduler(db, vapid, window)).sent).toBe(0);
+    expect((await runQuranReminderScheduler(db, vapid)).sent).toBe(0);
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]?.[2]?.TTL).toBe(900);
+  });
+
+  it("sends both slots independently and respects different device schedules", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const send = vi.spyOn(webPush, "sendNotification").mockResolvedValue({ statusCode: 201, body: "", headers: {} });
+    const db = createMemoryDatabase([{ first: 540, second: 1200 }, { first: 545, second: 1260 }]);
+
+    vi.setSystemTime(morning);
+    expect((await runQuranReminderScheduler(db, vapid)).sent).toBe(1);
+    vi.setSystemTime(new Date("2026-12-12T09:05:00+07:00"));
+    expect((await runQuranReminderScheduler(db, vapid)).sent).toBe(1);
+    vi.setSystemTime(evening);
+    expect((await runQuranReminderScheduler(db, vapid)).sent).toBe(1);
+    expect((await runQuranReminderScheduler(db, vapid)).sent).toBe(0);
+
+    expect(send.mock.calls.map(([subscription, , options]) => [subscription.endpoint, options?.topic])).toEqual([
+      [device.endpoint + "0", "quran-2026-12-12"],
+      [device.endpoint + "1", "quran-2026-12-12"],
+      [device.endpoint + "0", "quran-2026-12-12-2"],
+    ]);
   });
 
   it("retries a temporary rejection and keeps the claim after an ambiguous timeout", async () => {
@@ -95,11 +150,9 @@ describe("daily Quran reminder", () => {
       .mockRejectedValueOnce({ statusCode: 429 })
       .mockRejectedValueOnce(new Error("timeout"));
     const db = createMemoryDatabase();
-    const window = getQuranReminderWindow(morning)!;
-
-    expect((await runQuranReminderScheduler(db, vapid, window)).errors).toBe(1);
-    expect((await runQuranReminderScheduler(db, vapid, window)).errors).toBe(1);
-    expect((await runQuranReminderScheduler(db, vapid, window)).errors).toBe(0);
+    expect((await runQuranReminderScheduler(db, vapid)).errors).toBe(1);
+    expect((await runQuranReminderScheduler(db, vapid)).errors).toBe(1);
+    expect((await runQuranReminderScheduler(db, vapid)).errors).toBe(0);
     expect(send).toHaveBeenCalledTimes(2);
   });
 
@@ -123,10 +176,15 @@ describe("daily Quran reminder", () => {
     events.get("push")?.({ data: { json: () => ({ ...payload, expiresAt: Date.now() - 1000 }) }, waitUntil });
     expect(showNotification).not.toHaveBeenCalled();
     events.get("push")?.({ data: { json: () => payload }, waitUntil });
+    events.get("push")?.({ data: { json: () => ({ ...payload, slot: 2 }) }, waitUntil });
     const close = vi.fn();
     events.get("notificationclick")?.({ notification: { data: { type: payload.type }, close }, waitUntil });
     await Promise.all(promises);
-    expect(showNotification).toHaveBeenCalledOnce();
+    expect(showNotification).toHaveBeenCalledTimes(2);
+    expect(showNotification.mock.calls.map(([, options]) => options.tag)).toEqual([
+      "quran-reminder-2026-12-12",
+      "quran-reminder-2026-12-12-2",
+    ]);
     expect(showNotification).toHaveBeenCalledWith("Sudah baca Al-Qur’an hari ini?", expect.objectContaining({
       body: "Jangan lupa baca Al-Qur’an yaa.",
     }));

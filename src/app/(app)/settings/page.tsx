@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 
 import { AvatarSvg } from "@/components/brand/Avatars";
+import { QuranReminderCard } from "@/components/pwa/QuranReminderCard";
 import SettingsForm from "@/components/settings/SettingsForm";
 import { LogoutButton } from "@/components/settings/LogoutButton";
 import { createClient } from "@/lib/supabase/server";
@@ -80,6 +81,7 @@ async function SettingsPageContent() {
             }
           />
 
+          <QuranReminderCard editTimes />
           <LogoutButton />
         </>
       ) : (
