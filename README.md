@@ -42,7 +42,7 @@ Jadwal memakai [EQuran.id](https://equran.id/apidev/shalat). Syuruq memakai kolo
 
 ### Setup lingkungan uji
 
-1. Terapkan migrasi `014_prayer_reminders.sql` pada proyek Supabase uji. Gunakan URL, anon key, dan service role key proyek uji.
+1. Terapkan migrasi `014_prayer_reminders.sql` dan `015_prayer_preferences_permissions.sql` pada proyek Supabase uji. Gunakan URL, anon key, dan service role key proyek uji.
 2. Buat key VAPID dengan `npx web-push generate-vapid-keys`. Isi variabel pada `.env.example` di konfigurasi lingkungan uji. Simpan `VAPID_PRIVATE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, dan `CRON_SECRET` di server. Hanya public key VAPID dibaca browser.
 3. Jalankan `npm run build` lalu `npm start`. Gunakan localhost atau HTTPS untuk service worker dan Web Push.
 4. Konfigurasikan satu Cron yang mengirim GET ke `/api/cron/prayer-reminders` setiap lima menit (`*/5 * * * *`) dengan header `Authorization: Bearer <CRON_SECRET>`. Untuk UAT manual jalankan endpoint yang sama dengan header tersebut. Jadwal dapat dipasang di penyedia Cron yang mendukung interval ini. Jika memakai Vercel Cron, periksa [batas interval paket](https://vercel.com/docs/cron-jobs/usage-and-pricing). Respons berisi jumlah push yang diterima provider dan jumlah kegagalan. Respons 503 dapat dicoba lagi selama jendela masih terbuka.
@@ -51,3 +51,14 @@ Jadwal memakai [EQuran.id](https://equran.id/apidev/shalat). Syuruq memakai kolo
 7. Uji tab terlihat dengan **Tes Suara** dan pengingat yang masuk. Ulangi dengan suara dimatikan, aplikasi di latar belakang, dan aplikasi ditutup dengan sesi masih aktif. Klik notifikasi untuk memfokuskan jendela atau membuka `/prayer`. Periksa juga izin ditolak dan logout. Browser atau OS mengontrol suara notifikasi latar belakang. Pembatasan autoplay dapat memblokir MP3 di tab yang belum menerima interaksi.
 
 Dedupe memakai klaim unik di Supabase sebelum mengirim push. Penolakan HTTP sementara dapat dicoba ulang sebelum kedaluwarsa. Koneksi putus atau timeout tanpa status HTTP diperlakukan sebagai hasil ambigu dan klaimnya disimpan agar perangkat tidak menerima pengiriman ganda. Status 404/410 menghapus langganan perangkat yang kedaluwarsa.
+
+### Cron di localhost
+
+Isi `CRON_SECRET` di `.env.local` sebelum menyalakan server. Jalankan `npm run dev`, lalu jalankan `npm run reminders:local` di terminal kedua. Jika server memakai port lain, misalnya 3100, jalankan `npm run reminders:local -- 3100`. Biarkan kedua proses berjalan. Perintah ini memakai proyek Supabase server lokal dan memeriksa pengingat yang jatuh tempo untuk semua perangkat terdaftar di proyek tersebut.
+
+### Pengingat produksi di Vercel
+
+1. Terapkan migrasi 014 dan 015 di Supabase produksi. Di Vercel, pastikan Production memiliki `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, dan `CRON_SECRET`. Pertahankan pasangan VAPID yang sudah dipakai perangkat terdaftar. Deploy ulang jika variabel berubah.
+2. Untuk Vercel Hobby, aktifkan Supabase Cron lalu buat dua secret di Supabase Vault. Isi `sobatquran_prayer_cron_origin` dengan origin HTTPS produksi yang bisa diakses publik, misalnya `https://projek-sobat-quran.vercel.app`. Isi `sobatquran_prayer_cron_secret` dengan nilai `CRON_SECRET` dari Vercel Production. [Supabase Cron](https://supabase.com/docs/guides/cron/install) · [Supabase Vault](https://supabase.com/docs/guides/database/vault)
+3. Jalankan [skrip konfigurasi cron](supabase/setup-prayer-reminder-cron.sql) di SQL Editor produksi. Job `sobatquran-prayer-reminders` memanggil Vercel setiap lima menit. Cek **Integrations → Cron → History** dan log route di Vercel. HTTP 200 dengan `sent: 0` berarti tidak ada push baru pada putaran itu. Gunakan satu penjadwal produksi.
+4. Di tiap HP, buka aplikasi produksi, login, simpan kota di **Jadwal Salat**, lalu aktifkan **Pengingat Waktu Salat** di **Pengaturan** dan izinkan notifikasi. Di iPhone, buka lewat ikon Sobat Quran di Layar Utama saat mengaktifkannya. Uji di satu HP dalam jendela pengingat dan cek toast notifikasi sistem.
