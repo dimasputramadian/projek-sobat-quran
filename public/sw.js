@@ -6,7 +6,7 @@
  * - tidak menyimpan halaman private / admin / auth / API
  */
 
-const VERSION = "v4";
+const VERSION = "v5";
 const QURAN_REMINDER_TYPE = "quran-daily-reminder";
 const DEV_MODE = new URL(self.location.href).searchParams.has("dev");
 
@@ -16,10 +16,11 @@ const OFFLINE_URL = "/offline.html";
 
 const PRECACHE = [
   OFFLINE_URL,
-  "/manifest.json",
-  "/icons/icon-192x192.png",
-  "/icons/icon-512x512.png",
-  "/icons/apple-touch-icon.png",
+  "/manifest.json?v=2",
+  "/icons/icon-192x192.png?v=2",
+  "/icons/icon-512x512.png?v=2",
+  "/icons/maskable-512x512.png?v=2",
+  "/icons/apple-touch-icon.png?v=2",
 ];
 
 self.addEventListener("install", (event) => {
@@ -182,7 +183,7 @@ self.addEventListener("push", (event) => {
 
   event.waitUntil(self.registration.showNotification("Sudah baca Al-Qur’an hari ini?", {
     body: "Jangan lupa baca Al-Qur’an yaa.",
-    icon: "/icons/icon-192x192.png",
+    icon: "/icons/icon-192x192.png?v=2",
     tag: "quran-reminder-" + payload.date + (payload.slot === 2 ? "-2" : ""),
     data: { type: QURAN_REMINDER_TYPE },
   }));
