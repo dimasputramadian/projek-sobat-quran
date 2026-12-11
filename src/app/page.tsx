@@ -12,6 +12,7 @@ import {
 import { SobatQuranLogo } from "@/components/brand/Logo";
 import { AvatarSvg } from "@/components/brand/Avatars";
 import { InstallPwaCard } from "@/components/pwa/PwaRegister";
+import { QuranReminderCard } from "@/components/pwa/QuranReminderCard";
 import { createClient } from "@/lib/supabase/server";
 import { getShellUser } from "@/lib/supabase/queries";
 
@@ -131,6 +132,7 @@ export default function LandingPage() {
 
               <div className="pt-2">
                 <InstallPwaCard />
+                <QuranReminderCard />
               </div>
             </div>
 

@@ -14,6 +14,7 @@
     import { AvatarSvg } from "@/components/brand/Avatars";
     import { PrayerTimesWidget } from "@/components/prayer/PrayerTimesWidget";
     import { InstallPwaCard } from "@/components/pwa/PwaRegister";
+    import { QuranReminderCard } from "@/components/pwa/QuranReminderCard";
     import { createClient } from "@/lib/supabase/server";
     import { getCurrentUserContext } from "@/lib/supabase/queries";
 
@@ -85,6 +86,8 @@
       </Link>
     )}
     </section>
+
+    <QuranReminderCard />
 
     <section aria-label="Jadwal Salat">
     <PrayerTimesWidget

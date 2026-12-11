@@ -6,7 +6,8 @@
  * - tidak menyimpan halaman private / admin / auth / API
  */
 
-const VERSION = "v3";
+const VERSION = "v4";
+const QURAN_REMINDER_TYPE = "quran-daily-reminder";
 const DEV_MODE = new URL(self.location.href).searchParams.has("dev");
 
 const STATIC_CACHE = `sq-static-${VERSION}`;
@@ -39,14 +40,6 @@ self.addEventListener("activate", (event) => {
 });
 
 async function activateWorker() {
-  // Retire subscriptions left by older installs.
-  const pushManager = self.registration.pushManager;
-  if (pushManager) {
-    await pushManager.getSubscription()
-      .then((subscription) => subscription?.unsubscribe())
-      .catch(() => undefined);
-  }
-
   if (!DEV_MODE) {
     const keys = await caches.keys();
     await Promise.all(keys
@@ -175,3 +168,46 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+self.addEventListener("push", (event) => {
+  let payload;
+  try {
+    payload = event.data?.json();
+  } catch {
+    return;
+  }
+  if (payload?.type !== QURAN_REMINDER_TYPE ||
+      typeof payload.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date) ||
+      !Number.isFinite(payload.expiresAt) || Date.now() >= payload.expiresAt) return;
+
+  event.waitUntil(self.registration.showNotification("Sudah baca Al-Qur’an hari ini?", {
+    body: "Jangan lupa baca Al-Qur’an yaa.",
+    icon: "/icons/icon-192x192.png",
+    tag: "quran-reminder-" + payload.date,
+    data: { type: QURAN_REMINDER_TYPE },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  if (event.notification.data?.type !== QURAN_REMINDER_TYPE) return;
+
+  event.notification.close();
+  event.waitUntil(openQuran());
+});
+
+async function openQuran() {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const reader = windows.find((client) => {
+    const path = new URL(client.url).pathname;
+    return path === "/quran" || path.startsWith("/quran/");
+  });
+  if (reader) {
+    try {
+      await reader.focus();
+      return;
+    } catch {
+      // The reader may have closed while the notification was clicked.
+    }
+  }
+  await self.clients.openWindow("/quran");
+}
