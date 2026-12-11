@@ -19,12 +19,49 @@ type Device = {
 };
 type Vapid = { publicKey: string; privateKey: string; subject: string };
 type ReminderWindow = ReturnType<typeof getQuranReminderWindows>[number];
+type Schedule = Pick<Device, "first_reminder_minute" | "second_reminder_minute" |
+  "last_attempted_on" | "second_last_attempted_on">;
 
 const slots = [
   { number: 1, minuteColumn: "first_reminder_minute", claimColumn: "last_attempted_on" },
   { number: 2, minuteColumn: "second_reminder_minute", claimColumn: "second_last_attempted_on" },
 ] as const;
 type Slot = (typeof slots)[number];
+
+async function inspectReminders(db: SupabaseClient, windows: ReminderWindow[]) {
+  const result = {
+    subscriptionsFound: 0,
+    enabledReminders: 0,
+    eligibleNow: 0,
+    skippedByTime: 0,
+    alreadySent: 0,
+  };
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    // Read only schedule metadata; endpoints and push keys never enter diagnostics.
+    const { data, error } = await db.from(QURAN_REMINDER_TABLE)
+      .select("first_reminder_minute,second_reminder_minute,last_attempted_on,second_last_attempted_on")
+      .order("id").range(offset, offset + pageSize - 1).returns<Schedule[]>();
+    if (error) throw error;
+    for (const device of data) {
+      result.subscriptionsFound++;
+      // A row exists only while the reminder is enabled on that device.
+      result.enabledReminders++;
+      let due = false;
+      for (const slot of slots) {
+        const window = windows.find(({ minute }) => minute === device[slot.minuteColumn]);
+        if (!window) continue;
+        due = true;
+        const attempted = device[slot.claimColumn];
+        if (attempted && attempted >= window.date) result.alreadySent++;
+        else result.eligibleNow++;
+      }
+      if (!due) result.skippedByTime++;
+    }
+    if (data.length < pageSize) break;
+  }
+  return result;
+}
 
 async function sendToDevice(db: SupabaseClient, device: Device, slot: Slot, window: ReminderWindow, vapid: Vapid) {
   if (window.expiresAt - Date.now() < 1000) return false;
@@ -124,10 +161,12 @@ async function sendDueSlot(
 
 export async function runQuranReminderScheduler(db: SupabaseClient, vapid: Vapid) {
   const now = Date.now();
+  const windows = getQuranReminderWindows(new Date(now));
+  const diagnostics = await inspectReminders(db, windows);
   const byDate = new Map<string, ReminderWindow[]>();
-  for (const window of getQuranReminderWindows(new Date(now))) {
-    const windows = byDate.get(window.date);
-    if (windows) windows.push(window);
+  for (const window of windows) {
+    const matching = byDate.get(window.date);
+    if (matching) matching.push(window);
     else byDate.set(window.date, [window]);
   }
   const outcomes = await Promise.allSettled([...byDate.values()].flatMap((windows) => {
@@ -145,5 +184,5 @@ export async function runQuranReminderScheduler(db: SupabaseClient, vapid: Vapid
     result.errors += outcome.value.errors;
     result.paused ||= outcome.value.paused;
   }
-  return result;
+  return { ...diagnostics, ...result };
 }

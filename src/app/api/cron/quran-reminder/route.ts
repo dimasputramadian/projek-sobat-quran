@@ -24,6 +24,7 @@ export async function GET(request: Request) {
     if (!db) return new Response(null, { status: 503 });
 
     const result = await runQuranReminderScheduler(db, { publicKey, privateKey, subject });
+    console.info("Quran reminder cron", result);
     return Response.json(result, { status: result.errors || result.paused ? 503 : 200 });
   } catch {
     return Response.json({ error: "Quran reminder scheduler failed" }, { status: 503 });

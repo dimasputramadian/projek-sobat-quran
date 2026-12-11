@@ -30,8 +30,10 @@ function createMemoryDatabase(schedules = [{ first: 540, second: 1200 }]): Supab
 
   function query(changes?: Row) {
     const filters: ((row: Row) => boolean)[] = [];
+    let start = 0;
+    let end = Number.POSITIVE_INFINITY;
     const execute = () => {
-      const matches = rows.filter((row) => filters.every((filter) => filter(row)));
+      const matches = rows.filter((row) => filters.every((filter) => filter(row))).slice(start, end);
       return { data: matches.map((row) => ({ ...Object.assign(row, changes) })), error: null };
     };
     const chain = {
@@ -50,6 +52,11 @@ function createMemoryDatabase(schedules = [{ first: 540, second: 1200 }]): Supab
       },
       order: () => chain,
       limit: () => chain,
+      range: (from: number, to: number) => {
+        start = from;
+        end = to + 1;
+        return chain;
+      },
       select: () => chain,
       is: (column: string, value: null) => chain.eq(column, value),
       returns: async () => execute(),
@@ -121,6 +128,37 @@ describe("daily Quran reminder", () => {
     expect((await runQuranReminderScheduler(db, vapid)).sent).toBe(0);
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]?.[2]?.TTL).toBe(900);
+  });
+
+  it("explains an empty result outside the configured WIB schedule", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T23:25:00+07:00"));
+    const send = vi.spyOn(webPush, "sendNotification");
+    expect(await runQuranReminderScheduler(createMemoryDatabase(), vapid)).toEqual({
+      subscriptionsFound: 1,
+      enabledReminders: 1,
+      eligibleNow: 0,
+      skippedByTime: 1,
+      alreadySent: 0,
+      sent: 0,
+      errors: 0,
+      paused: false,
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes due subscriptions from deduped reminders", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(morning);
+    const send = vi.spyOn(webPush, "sendNotification").mockResolvedValue({ statusCode: 201, body: "", headers: {} });
+    const db = createMemoryDatabase();
+    const first = await runQuranReminderScheduler(db, vapid);
+    expect(first).toMatchObject({ subscriptionsFound: 1, enabledReminders: 1, eligibleNow: 1,
+      skippedByTime: 0, alreadySent: 0, sent: 1 });
+    const second = await runQuranReminderScheduler(db, vapid);
+    expect(second).toMatchObject({ subscriptionsFound: 1, enabledReminders: 1, eligibleNow: 0,
+      skippedByTime: 0, alreadySent: 1, sent: 0 });
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("sends both slots independently and respects different device schedules", async () => {
