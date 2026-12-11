@@ -93,7 +93,7 @@ export default function LandingPage() {
       <main className="flex-1">
         <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-20">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-7 space-y-6">
+            <div className="page-enter lg:col-span-7 space-y-6 [--page-enter-x:-16px] [--page-enter-y:0px]">
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300">
                 <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                 Pendamping Ibadah &amp; Al-Qur&apos;an Remaja Indonesia
@@ -137,7 +137,7 @@ export default function LandingPage() {
             </div>
 
             {/* Feature Preview Card */}
-            <div className="lg:col-span-5">
+            <div className="page-enter lg:col-span-5 [--page-enter-x:16px] [--page-enter-y:0px] [--page-enter-delay:100ms]">
               <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
@@ -186,7 +186,7 @@ export default function LandingPage() {
 
         {/* Feature Highlights */}
         <section className="border-t border-border bg-muted/40 py-12">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 grid gap-6 sm:grid-cols-3">
+          <div className="page-enter mx-auto max-w-6xl px-4 sm:px-6 grid gap-6 sm:grid-cols-3 [--page-enter-delay:150ms]">
             <div className="rounded-2xl border border-border bg-card p-5 space-y-2">
               <BookOpen className="h-6 w-6 text-emerald-700 dark:text-emerald-400" />
               <h2 className="text-base font-bold">114 Surah &amp; Tafsir</h2>

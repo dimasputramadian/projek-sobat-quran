@@ -240,7 +240,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-5 pb-24 sm:px-6 md:px-8 md:py-8 md:pb-10 max-w-6xl w-full mx-auto">
+        <main className="page-content flex-1 px-4 py-5 pb-24 sm:px-6 md:px-8 md:py-8 md:pb-10 max-w-6xl w-full mx-auto">
           {children}
         </main>
       </div>

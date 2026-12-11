@@ -15,7 +15,7 @@ export function AuthFormShell({
 }) {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col justify-center px-4 py-10">
-      <div className="mx-auto w-full max-w-md space-y-6">
+      <div className="page-enter mx-auto w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center space-y-2">
           <Link href="/" className="inline-flex items-center gap-2.5">
             <SobatQuranLogo className="h-10 w-10" />

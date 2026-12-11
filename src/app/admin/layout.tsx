@@ -109,7 +109,7 @@ function AdminShell({
       <div className="flex min-h-0">
         <AdminShellSidebar />
 
-        <main className="min-w-0 flex-1 overflow-x-hidden">
+        <main className="page-content min-w-0 flex-1 overflow-x-hidden">
           {children}
         </main>
       </div>
