@@ -1,0 +1,6 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { HadithError, HadithList } from "@/components/hadith/HadithUI";
+import { getCategories, getHadiths } from "@/lib/hadith/api";
+type Props = { params: Promise<{slug: string}>; searchParams: Promise<{page?: string}> };
+export default async function CategoryPage({ params, searchParams }: Props) { const {slug} = await params, {page: rawPage} = await searchParams; const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1); const categories = await getCategories().catch(() => null); const category = categories?.find(c => c.slug === slug); if (categories && !category) notFound(); const list = await getHadiths(page, slug).catch(() => null); return <div className="space-y-6"><Link href="/hadith" className="text-sm text-emerald-700">← Hadist</Link><header><h1 className="text-3xl font-bold">{category?.title ?? "Kategori Hadist"}</h1><p className="mt-2 text-sm text-muted-foreground">{list?.total ?? 0} hadist Shahih</p></header>{list ? list.items.length ? <HadithList result={list} href={p => `/hadith/category/${slug}?page=${p}`}/> : <p>Belum ada hadist Shahih dalam kategori ini.</p> : <HadithError/>}</div>; }

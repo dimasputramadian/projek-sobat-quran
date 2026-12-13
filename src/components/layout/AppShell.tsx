@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,6 +10,8 @@ import {
   Home,
   LogIn,
   Moon,
+  MoreHorizontal,
+  ScrollText,
   Settings,
   Shield,
   Sun,
@@ -31,6 +33,7 @@ export interface ShellUser {
 interface NavItem {
   href: string;
   label: string;
+  mobileLabel?: string;
   icon: React.ComponentType<{ className?: string }>;
   matchPrefix?: string;
 }
@@ -57,8 +60,15 @@ const NAV_ITEMS: NavItem[] = [
     matchPrefix: "/quran",
   },
   {
+    href: "/hadith",
+    label: "Hadist",
+    icon: ScrollText,
+    matchPrefix: "/hadith",
+  },
+  {
     href: "/prayer",
     label: "Jadwal Salat",
+    mobileLabel: "Salat",
     icon: Clock,
     matchPrefix: "/prayer",
   },
@@ -85,10 +95,13 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
+  const [moreOpen, setMoreOpen] = useState(false);
 
   // Admin Panel hanya untuk profiles.role === "admin" (role dari database).
   const navItems =
     user?.role === "admin" ? [...NAV_ITEMS, ADMIN_PANEL_ITEM] : NAV_ITEMS;
+  const mobilePrimaryItems = navItems.slice(0, 4);
+  const mobileMoreItems = navItems.slice(4);
 
   const isActive = (item: NavItem) => {
     if (item.matchPrefix) {
@@ -249,11 +262,17 @@ export function AppShell({
       <nav
         className="fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden pb-safe"
         aria-label="Navigasi Bawah"
+        onKeyDown={(event) => { if (event.key === "Escape") setMoreOpen(false); }}
       >
-        <div
-          className={`grid h-16 ${navItems.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}
-        >
-          {navItems.map((item) => {
+        {moreOpen && <button type="button" aria-label="Tutup menu lainnya" className="fixed inset-0 z-0 bg-black/35" onClick={() => setMoreOpen(false)} />}
+        {moreOpen && <div id="mobile-more-menu" aria-label="Menu lainnya" className="absolute inset-x-3 bottom-full z-10 mb-3 rounded-2xl border border-border bg-card p-2 shadow-xl">
+          {mobileMoreItems.map((item) => {
+            const Icon = item.icon;
+            return <Link key={item.href} href={item.href} onClick={() => setMoreOpen(false)} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-emerald-600 ${isActive(item) ? "bg-emerald-700 text-white" : "hover:bg-muted"}`}><Icon className="h-5 w-5 shrink-0"/><span>{item.label}</span></Link>;
+          })}
+        </div>}
+        <div className="relative z-20 grid h-16 grid-cols-5">
+          {mobilePrimaryItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item);
 
@@ -261,7 +280,8 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${
+                onClick={() => setMoreOpen(false)}
+                className={`min-w-0 flex flex-col items-center justify-center gap-1 px-0.5 text-[10px] sm:text-[11px] font-medium transition focus-visible:outline-2 focus-visible:outline-emerald-600 ${
                   active
                     ? "text-emerald-700 dark:text-emerald-400 font-semibold"
                     : "text-muted-foreground hover:text-foreground"
@@ -269,12 +289,13 @@ export function AppShell({
               >
                 <Icon className="h-5 w-5" />
 
-                <span className="truncate max-w-full px-1">
-                  {item.label}
+                <span className="truncate max-w-full">
+                  {item.mobileLabel ?? item.label}
                 </span>
               </Link>
             );
           })}
+          <button type="button" aria-expanded={moreOpen} aria-controls="mobile-more-menu" onClick={() => setMoreOpen(open => !open)} className={`min-w-0 flex flex-col items-center justify-center gap-1 px-0.5 text-[10px] sm:text-[11px] font-medium focus-visible:outline-2 focus-visible:outline-emerald-600 ${moreOpen || mobileMoreItems.some(isActive) ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-muted-foreground"}`}><MoreHorizontal className="h-5 w-5"/><span>Lainnya</span></button>
         </div>
       </nav>
 
