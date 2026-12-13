@@ -12,10 +12,19 @@ interface BeforeInstallPromptEvent extends Event {
 export function PwaRegister() {
   React.useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    const playReminderSound = (event: MessageEvent) => {
+      if (event.data?.type !== "quran-reminder-sound" || document.visibilityState !== "visible") return;
+      const audio = new Audio("/audio/suara-notif.mp3");
+      void audio.play().catch(() => {
+        // Browser autoplay policy or device settings may block playback.
+      });
+    };
+    navigator.serviceWorker.addEventListener("message", playReminderSound);
     const script = process.env.NODE_ENV === "development" ? "/sw.js?dev=1" : "/sw.js";
     void navigator.serviceWorker.register(script, { scope: "/" }).catch(() => {
       // The app can still load when the service worker is unavailable.
     });
+    return () => navigator.serviceWorker.removeEventListener("message", playReminderSound);
   }, []);
   return null;
 }

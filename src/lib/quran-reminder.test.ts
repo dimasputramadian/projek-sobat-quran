@@ -198,13 +198,15 @@ describe("daily Quran reminder", () => {
     const events = new Map<string, (event: unknown) => void>();
     const showNotification = vi.fn().mockResolvedValue(undefined);
     const openWindow = vi.fn().mockResolvedValue(undefined);
+    const hiddenPage = { url: "https://example.test/dashboard", visibilityState: "hidden", postMessage: vi.fn() };
+    const visiblePage = { url: "https://example.test/settings", visibilityState: "visible", postMessage: vi.fn() };
     runInNewContext(readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8"), {
       URL,
       Date,
       self: {
         location: { href: "https://example.test/sw.js" },
         registration: { showNotification },
-        clients: { matchAll: async () => [], openWindow },
+        clients: { matchAll: async () => [hiddenPage, visiblePage], openWindow },
         addEventListener: (name: string, handler: (event: unknown) => void) => events.set(name, handler),
       },
     });
@@ -213,6 +215,7 @@ describe("daily Quran reminder", () => {
     const payload = { type: "quran-daily-reminder", date: "2026-12-12", expiresAt: Date.now() + 1000 };
     events.get("push")?.({ data: { json: () => ({ ...payload, expiresAt: Date.now() - 1000 }) }, waitUntil });
     expect(showNotification).not.toHaveBeenCalled();
+    expect(visiblePage.postMessage).not.toHaveBeenCalled();
     events.get("push")?.({ data: { json: () => payload }, waitUntil });
     events.get("push")?.({ data: { json: () => ({ ...payload, slot: 2 }) }, waitUntil });
     const close = vi.fn();
@@ -226,6 +229,9 @@ describe("daily Quran reminder", () => {
     expect(showNotification).toHaveBeenCalledWith("Sudah baca Al-Qur’an hari ini?", expect.objectContaining({
       body: "Jangan lupa baca Al-Qur’an yaa.",
     }));
+    expect(visiblePage.postMessage).toHaveBeenCalledTimes(2);
+    expect(visiblePage.postMessage).toHaveBeenCalledWith({ type: "quran-reminder-sound" });
+    expect(hiddenPage.postMessage).not.toHaveBeenCalled();
     expect(close).toHaveBeenCalledOnce();
     expect(openWindow).toHaveBeenCalledWith("/quran");
   });

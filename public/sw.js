@@ -6,8 +6,9 @@
  * - tidak menyimpan halaman private / admin / auth / API
  */
 
-const VERSION = "v5";
+const VERSION = "v6";
 const QURAN_REMINDER_TYPE = "quran-daily-reminder";
+const QURAN_REMINDER_SOUND_TYPE = "quran-reminder-sound";
 const DEV_MODE = new URL(self.location.href).searchParams.has("dev");
 
 const STATIC_CACHE = `sq-static-${VERSION}`;
@@ -181,13 +182,20 @@ self.addEventListener("push", (event) => {
       typeof payload.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date) ||
       !Number.isFinite(payload.expiresAt) || Date.now() >= payload.expiresAt) return;
 
-  event.waitUntil(self.registration.showNotification("Sudah baca Al-Qur’an hari ini?", {
-    body: "Jangan lupa baca Al-Qur’an yaa.",
-    icon: "/icons/icon-192x192.png?v=2",
-    tag: payload.test === true ? "quran-reminder-test" :
-      "quran-reminder-" + payload.date + (payload.slot === 2 ? "-2" : ""),
-    data: { type: QURAN_REMINDER_TYPE },
-  }));
+  event.waitUntil((async () => {
+    await self.registration.showNotification("Sudah baca Al-Qur’an hari ini?", {
+      body: "Jangan lupa baca Al-Qur’an yaa.",
+      icon: "/icons/icon-192x192.png?v=2",
+      tag: payload.test === true ? "quran-reminder-test" :
+        "quran-reminder-" + payload.date + (payload.slot === 2 ? "-2" : ""),
+      data: { type: QURAN_REMINDER_TYPE },
+    });
+
+    // A service worker cannot play audio. Ask one open, visible page to play it.
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const page = windows.find((client) => client.visibilityState === "visible");
+    page?.postMessage({ type: QURAN_REMINDER_SOUND_TYPE });
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {

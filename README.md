@@ -45,6 +45,8 @@ Perangkat yang memilih **Aktifkan pengingat** menerima hingga dua notifikasi per
 
 Untuk memeriksa perangkat yang sedang dipakai tanpa menunggu jadwal, masuk ke akun, buka **Profil & Pengaturan**, aktifkan pengingat, lalu tekan **Kirim notifikasi uji ke perangkat ini**. Uji ini hanya memakai subscription browser tersebut dan tidak mengubah jadwal maupun klaim pengiriman harian. Jika layanan push menyatakan subscription kedaluwarsa, row yang cocok dihapus dan pengingat perlu diaktifkan kembali.
 
+Saat halaman Sobat Quran terbuka dan terlihat, pengingat memutar `public/audio/suara-notif.mp3` jika browser mengizinkan pemutaran audio. Jika aplikasi tertutup, suara notifikasi mengikuti pengaturan browser dan perangkat; web push tidak mendukung MP3 khusus untuk notifikasi sistem.
+
 1. Terapkan migrasi yang masih tertunda di proyek Supabase produksi melalui SQL Editor atau alur migrasi proyek. Untuk pengingat, urutannya [016](supabase/migrations/016_retire_prayer_notifications.sql), [017](supabase/migrations/017_quran_daily_reminder.sql), lalu [018](supabase/migrations/018_quran_reminder_schedule.sql). Migrasi 018 memberi perangkat yang sudah aktif jadwal awal dan mempertahankan riwayat pengiriman jadwal pertama.
 2. Di Vercel → Settings → Environment Variables → Production, isi variabel berikut. Jika perlu membuat pasangan kunci, jalankan `npx web-push generate-vapid-keys`. Simpan pasangan yang sama untuk deploy berikutnya.
 
